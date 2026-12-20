@@ -54,6 +54,8 @@ var mobile_input := {"forward": false, "back": false, "left": false, "right": fa
 var touch_look_sensitivity := 0.0035
 var joystick_input := Vector2.ZERO
 var ammo_count := 120
+var ammo_reserve := 240
+var aim_enabled := false
 var medkit_count := 0
 var weapon_pickups := 0
 var show_fps := false
@@ -927,7 +929,7 @@ func _mobile_button(parent: Control, label_text: String, pos: Vector2, size: Vec
     normal.bg_color = Color(0.035, 0.09, 0.16, 0.78)
     normal.border_color = Color(0.28, 0.76, 1.0, 0.95)
     normal.set_border_width_all(2)
-    normal.set_corner_radius_all(12)
+    normal.set_corner_radius_all(int(min(size.x, size.y) * 0.5))
     button.add_theme_stylebox_override("normal", normal)
     var pressed := normal.duplicate()
     pressed.bg_color = Color(0.10, 0.38, 0.58, 0.95)
@@ -975,7 +977,10 @@ func _create_mobile_controls() -> void:
     right_pad.offset_bottom = -18
     layer.add_child(right_pad)
     _mobile_button(right_pad, "CÂMERA", Vector2(112, 92), Vector2(92, 42), _toggle_camera)
-    _mobile_button(right_pad, "USAR", Vector2(112, 140), Vector2(92, 52), _fire_gadget)
+    _mobile_button(right_pad, "ATIRAR", Vector2(112, 140), Vector2(92, 52), _fire_gadget)
+    _mobile_button(right_pad, "MIRAR", Vector2(8, 158), Vector2(92, 42), _toggle_aim)
+    _mobile_button(right_pad, "ZOOM", Vector2(8, 204), Vector2(92, 42), _toggle_aim)
+    _mobile_button(right_pad, "RECARREGAR", Vector2(112, 204), Vector2(92, 42), _reload_ammo)
     var jump := _mobile_button(right_pad, "PULAR", Vector2(112, 12), Vector2(92, 64))
     jump.pressed.connect(func():
         if player.is_on_floor():
@@ -985,9 +990,49 @@ func _create_mobile_controls() -> void:
     _mobile_build_button(right_pad, "PAREDE", Vector2(8, 12), 0)
     _mobile_build_button(right_pad, "PISO", Vector2(8, 58), 1)
     _mobile_build_button(right_pad, "RAMPA", Vector2(8, 104), 2)
-    _mobile_button(right_pad, "ARMA −", Vector2(8, 204), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
-    _mobile_button(right_pad, "ARMA +", Vector2(112, 204), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
+    _mobile_button(right_pad, "ARMA −", Vector2(8, 252), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
+    _mobile_button(right_pad, "ARMA +", Vector2(112, 252), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
+    _mobile_button(right_pad, "MENU", Vector2(8, 300), Vector2(92, 38), func(): _set_menu_open(not menu_open))
+    _mobile_button(right_pad, "SAIR", Vector2(112, 300), Vector2(92, 38), func(): get_tree().quit())
+    _create_mobile_crosshair(layer)
 
+
+
+func _create_mobile_crosshair(parent: Control) -> void:
+    var ring := Panel.new()
+    ring.name = "MobileAimRing"
+    ring.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    ring.position = Vector2(-13, -13)
+    ring.size = Vector2(26, 26)
+    ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var ring_style := StyleBoxFlat.new()
+    ring_style.bg_color = Color(0.02, 0.03, 0.04, 0.12)
+    ring_style.border_color = Color(1.0, 1.0, 1.0, 0.95)
+    ring_style.set_border_width_all(2)
+    ring_style.set_corner_radius_all(20)
+    ring.add_theme_stylebox_override("panel", ring_style)
+    parent.add_child(ring)
+    var dot := ColorRect.new()
+    dot.color = Color(1.0, 0.12, 0.12, 1.0)
+    dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    dot.position = Vector2(-3, -3)
+    dot.size = Vector2(6, 6)
+    dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    ring.add_child(dot)
+
+func _toggle_aim() -> void:
+    aim_enabled = not aim_enabled
+    if is_instance_valid(camera):
+        camera.fov = 42.0 if aim_enabled else 75.0
+
+func _reload_ammo() -> void:
+    if ammo_count >= 120 or ammo_reserve <= 0:
+        return
+    var needed := 120 - ammo_count
+    var loaded := mini(needed, ammo_reserve)
+    ammo_count += loaded
+    ammo_reserve -= loaded
+    _update_hud()
 
 func _mobile_build_button(parent: Control, label_text: String, pos: Vector2, piece_index: int) -> void:
     var button := Button.new()
