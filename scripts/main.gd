@@ -957,11 +957,16 @@ func _create_controls_settings() -> void:
 
     var close_button := Button.new()
     close_button.text = "FECHAR"
-    close_button.pressed.connect(func(): controls_settings_popup.hide()\n        if input_mode == "PC":\n            Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+    close_button.pressed.connect(func():
+        controls_settings_popup.hide()
+        if input_mode == "PC":
+            Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    )
     content.add_child(close_button)
     add_child(controls_settings_popup)
     settings_button.pressed.connect(func():
         mode_label.text = "Modo detectado: " + input_mode
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         controls_settings_popup.popup_centered()
     )
     _create_pause_menu()
@@ -982,6 +987,7 @@ func _create_pause_menu() -> void:
     config_button.text = "CONFIGURAÇÕES"
     config_button.pressed.connect(func():
         _set_menu_open(false)
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         controls_settings_popup.popup_centered()
     )
     menu_box.add_child(config_button)
