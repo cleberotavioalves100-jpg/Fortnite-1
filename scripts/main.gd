@@ -38,6 +38,7 @@ var arm_right: Node3D
 var walk_phase := 0.0
 var hud_update_timer := 0.0
 var mobile_input := {"forward": false, "back": false, "left": false, "right": false, "sprint": false}
+var touch_look_sensitivity := 0.0035
 
 func _ready() -> void:
     randomize()
@@ -705,6 +706,8 @@ func _create_mobile_controls() -> void:
     _mobile_button(right_pad, "PAREDE", Vector2(8, 12), Vector2(96, 34), func(): _select_piece(0))
     _mobile_button(right_pad, "PISO", Vector2(8, 50), Vector2(96, 34), func(): _select_piece(1))
     _mobile_button(right_pad, "RAMPA", Vector2(8, 166), Vector2(96, 30), func(): _select_piece(2))
+    _mobile_button(right_pad, "ARMA −", Vector2(8, 204), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
+    _mobile_button(right_pad, "ARMA +", Vector2(112, 204), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
 
 func _create_build_preview() -> void:
     preview = MeshInstance3D.new()
@@ -720,7 +723,14 @@ func _create_build_preview() -> void:
     add_child(preview)
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+    if event is InputEventScreenDrag:
+        # Arrastar o lado direito da tela controla a câmera; a área esquerda fica para o direcional.
+        var screen_width := get_viewport().get_visible_rect().size.x
+        if event.position.x > screen_width * 0.35:
+            player.rotate_y(-event.relative.x * touch_look_sensitivity)
+            look_pitch = clampf(look_pitch - event.relative.y * touch_look_sensitivity, -0.75, 0.42)
+            camera_pivot.rotation.x = look_pitch
+    elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         player.rotate_y(-event.relative.x * mouse_sensitivity)
         look_pitch = clampf(look_pitch - event.relative.y * mouse_sensitivity, -0.75, 0.42)
         camera_pivot.rotation.x = look_pitch
