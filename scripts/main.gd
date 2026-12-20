@@ -32,6 +32,7 @@ var match_time := 0.0
 var weapon_index := 0
 var weapon_names := ["Pulso", "Rajada de Luz", "Lança-Tinta", "Arco de Energia", "Plasma", "Raio Gelado", "Eco Sônico", "Bolhas", "Estrela Veloz", "Canhão de Brinquedo", "Disco Prisma", "Martelo de Ondas"]
 var weapon_model: MeshInstance3D
+var weapon_variants: Array[Node3D] = []
 var weapon_label: Label
 var leg_left: Node3D
 var leg_right: Node3D
@@ -536,6 +537,120 @@ func _create_weapon_model() -> void:
     weapon_model.add_child(wave_hammer)
     prism.visible = false
     wave_hammer.visible = false
+    # Silhuetas próprias para cada equipamento, usando peças geométricas leves.
+    for variant_index in range(12):
+        var variant := Node3D.new()
+        variant.name = "WeaponVariant_%d" % variant_index
+        var variant_mat := StandardMaterial3D.new()
+        variant_mat.albedo_color = [Color("#55dfff"), Color("#ff985c"), Color("#67d9a2"), Color("#bd8cff"), Color("#ffc45b"), Color("#8be7ff"), Color("#ef8bd4"), Color("#79dfe8"), Color("#ffe27a"), Color("#b8c2d0"), Color("#9a65ef"), Color("#45e5bd")][variant_index]
+        variant_mat.metallic = 0.42
+        variant_mat.roughness = 0.3
+        if variant_index == 1:
+            for side in [-1.0, 1.0]:
+                var barrel_part := MeshInstance3D.new()
+                var barrel_shape := CylinderMesh.new()
+                barrel_shape.top_radius = 0.035
+                barrel_shape.bottom_radius = 0.045
+                barrel_shape.height = 0.42
+                barrel_part.mesh = barrel_shape
+                barrel_part.rotation.x = PI / 2.0
+                barrel_part.position = Vector3(side * 0.09, 0.0, -0.48)
+                barrel_part.material_override = variant_mat
+                variant.add_child(barrel_part)
+        elif variant_index == 2 or variant_index == 7 or variant_index == 9:
+            var tank := MeshInstance3D.new()
+            var tank_shape := BoxMesh.new()
+            tank_shape.size = Vector3(0.25, 0.28, 0.26)
+            tank.mesh = tank_shape
+            tank.position = Vector3(0, 0.0, 0.18)
+            tank.material_override = variant_mat
+            variant.add_child(tank)
+            var nozzle := MeshInstance3D.new()
+            var nozzle_shape := CylinderMesh.new()
+            nozzle_shape.top_radius = 0.08
+            nozzle_shape.bottom_radius = 0.08
+            nozzle_shape.height = 0.24
+            nozzle.mesh = nozzle_shape
+            nozzle.rotation.x = PI / 2.0
+            nozzle.position = Vector3(0, 0.0, -0.42)
+            nozzle.material_override = variant_mat
+            variant.add_child(nozzle)
+        elif variant_index == 3:
+            var bow := MeshInstance3D.new()
+            var bow_shape := TorusMesh.new()
+            bow_shape.inner_radius = 0.18
+            bow_shape.outer_radius = 0.24
+            bow.mesh = bow_shape
+            bow.position = Vector3(0, 0.02, -0.22)
+            bow.material_override = variant_mat
+            variant.add_child(bow)
+        elif variant_index == 4 or variant_index == 6:
+            var energy_orb := MeshInstance3D.new()
+            var orb_shape := SphereMesh.new()
+            orb_shape.radius = 0.18
+            orb_shape.height = 0.36
+            energy_orb.mesh = orb_shape
+            energy_orb.position = Vector3(0, 0.02, -0.36)
+            variant_mat.emission_enabled = true
+            variant_mat.emission = variant_mat.albedo_color * 0.45
+            energy_orb.material_override = variant_mat
+            variant.add_child(energy_orb)
+            if variant_index == 6:
+                var sonic_ring := MeshInstance3D.new()
+                var ring_shape := TorusMesh.new()
+                ring_shape.inner_radius = 0.12
+                ring_shape.outer_radius = 0.2
+                sonic_ring.mesh = ring_shape
+                sonic_ring.position = Vector3(0, 0.02, -0.36)
+                sonic_ring.material_override = variant_mat
+                variant.add_child(sonic_ring)
+        elif variant_index == 5:
+            for side in [-1.0, 1.0]:
+                var fin := MeshInstance3D.new()
+                var fin_shape := PrismMesh.new()
+                fin_shape.size = Vector3(0.12, 0.28, 0.20)
+                fin.mesh = fin_shape
+                fin.position = Vector3(side * 0.14, 0.08, -0.12)
+                fin.material_override = variant_mat
+                variant.add_child(fin)
+        elif variant_index == 8 or variant_index == 11:
+            var head_part := MeshInstance3D.new()
+            var head_shape := BoxMesh.new()
+            head_shape.size = Vector3(0.40, 0.22, 0.18)
+            head_part.mesh = head_shape
+            head_part.position = Vector3(0, 0.08, -0.18)
+            head_part.material_override = variant_mat
+            variant.add_child(head_part)
+            var handle_part := MeshInstance3D.new()
+            var handle_shape := CylinderMesh.new()
+            handle_shape.top_radius = 0.035
+            handle_shape.bottom_radius = 0.035
+            handle_shape.height = 0.38
+            handle_part.mesh = handle_shape
+            handle_part.position = Vector3(0, -0.2, -0.18)
+            handle_part.material_override = body_mat
+            variant.add_child(handle_part)
+        elif variant_index == 10:
+            var star_disc := MeshInstance3D.new()
+            var star_shape := PrismMesh.new()
+            star_shape.size = Vector3(0.42, 0.12, 0.42)
+            star_disc.mesh = star_shape
+            star_disc.rotation.z = deg_to_rad(45)
+            star_disc.position.z = -0.34
+            star_disc.material_override = variant_mat
+            variant.add_child(star_disc)
+        else:
+            var pulse_core := MeshInstance3D.new()
+            var core_shape := SphereMesh.new()
+            core_shape.radius = 0.11
+            core_shape.height = 0.22
+            pulse_core.mesh = core_shape
+            pulse_core.position = Vector3(0, 0.02, -0.4)
+            pulse_core.material_override = variant_mat
+            variant.add_child(pulse_core)
+        weapon_model.add_child(variant)
+        weapon_variants.append(variant)
+        variant.visible = false
     _select_weapon(0)
     _update_weapon_camera_visibility()
 
@@ -546,6 +661,8 @@ func _select_weapon(index: int) -> void:
     mat.albedo_color = colors[weapon_index]
     mat.metallic = 0.3
     weapon_model.material_override = mat
+    for i in range(weapon_variants.size()):
+        weapon_variants[i].visible = i == weapon_index
     var prism_variant := weapon_model.get_node_or_null("PrismDiscVariant")
     var hammer_variant := weapon_model.get_node_or_null("WaveHammerVariant")
     if is_instance_valid(prism_variant):
