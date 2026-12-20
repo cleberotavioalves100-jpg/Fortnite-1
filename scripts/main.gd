@@ -686,8 +686,7 @@ func _create_mobile_controls() -> void:
     left_pad.size = Vector2(190, 226)
     layer.add_child(left_pad)
 
-    var joystick := Control.new()
-    joystick.set_script(JoystickScript)
+    var joystick = JoystickScript.new()
     joystick.position = Vector2(0, 0)
     joystick.size = Vector2(180, 180)
     joystick.value_changed.connect(func(value: Vector2): joystick_input = value)
