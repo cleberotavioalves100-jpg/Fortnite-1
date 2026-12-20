@@ -65,6 +65,7 @@ var shadows_enabled := true
 var sun_light: DirectionalLight3D
 var pause_menu_panel: PanelContainer
 var menu_open := false
+var exit_confirmation: ConfirmationDialog
 
 func _ready() -> void:
     randomize()
@@ -918,6 +919,44 @@ func _create_hud() -> void:
     weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hud.add_child(weapon_label)
     _update_hud()
+    _create_exit_button()
+
+func _create_exit_button() -> void:
+    var exit_button := Button.new()
+    exit_button.text = "SAIR"
+    exit_button.tooltip_text = "Sair do Fortnite 1"
+    exit_button.anchor_left = 1.0
+    exit_button.anchor_right = 1.0
+    exit_button.anchor_top = 0.0
+    exit_button.anchor_bottom = 0.0
+    exit_button.offset_left = -110
+    exit_button.offset_right = -14
+    exit_button.offset_top = 174
+    exit_button.offset_bottom = 216
+    exit_button.focus_mode = Control.FOCUS_NONE
+    exit_button.add_theme_font_size_override("font_size", 15)
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.35, 0.06, 0.07, 0.92)
+    style.border_color = Color(1.0, 0.42, 0.38, 0.95)
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(8)
+    exit_button.add_theme_stylebox_override("normal", style)
+    var hover := style.duplicate()
+    hover.bg_color = Color(0.58, 0.10, 0.10, 0.98)
+    exit_button.add_theme_stylebox_override("hover", hover)
+    exit_button.pressed.connect(_show_exit_confirmation)
+    hud.add_child(exit_button)
+
+
+func _show_exit_confirmation() -> void:
+    if not is_instance_valid(exit_confirmation):
+        exit_confirmation = ConfirmationDialog.new()
+        exit_confirmation.title = "Sair do Fortnite 1"
+        exit_confirmation.dialog_text = "Tem certeza de que deseja fechar o jogo?"
+        exit_confirmation.confirmed.connect(func(): get_tree().quit())
+        get_tree().root.add_child(exit_confirmation)
+    exit_confirmation.popup_centered()
+
 
 func _mobile_button(parent: Control, label_text: String, pos: Vector2, size: Vector2, callback: Callable = Callable()) -> Button:
     var button := Button.new()
@@ -994,7 +1033,6 @@ func _create_mobile_controls() -> void:
     _mobile_button(right_pad, "ARMA +", Vector2(112, 252), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
     _mobile_button(right_pad, "MENU", Vector2(8, 300), Vector2(92, 38), func(): _set_menu_open(not menu_open))
     _mobile_button(right_pad, "CONFIG", Vector2(8, 344), Vector2(92, 38), func(): controls_settings_popup.popup_centered())
-    _mobile_button(right_pad, "SAIR", Vector2(112, 344), Vector2(92, 38), func(): get_tree().quit())
     _create_mobile_crosshair(layer)
 
 
