@@ -704,7 +704,7 @@ func _create_mobile_controls() -> void:
     _mobile_button(right_pad, "CONSTRUIR", Vector2(8, 92), Vector2(96, 72), _place_build_piece)
     _mobile_button(right_pad, "PAREDE", Vector2(8, 12), Vector2(96, 34), func(): _select_piece(0))
     _mobile_button(right_pad, "PISO", Vector2(8, 50), Vector2(96, 34), func(): _select_piece(1))
-    _mobile_button(right_pad, "RAMPA", Vector2(8, 130), Vector2(96, 34), func(): _select_piece(2))
+    _mobile_button(right_pad, "RAMPA", Vector2(8, 166), Vector2(96, 30), func(): _select_piece(2))
 
 func _create_build_preview() -> void:
     preview = MeshInstance3D.new()
