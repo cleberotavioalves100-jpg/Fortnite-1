@@ -968,7 +968,7 @@ func _physics_process(delta: float) -> void:
         arm_right.rotation.x = move_toward(arm_right.rotation.x, 0.0, delta * 4.0)
 
     network_send_timer -= delta
-    if multiplayer.multiplayer_peer != null and network_send_timer <= 0.0:
+    if multiplayer.multiplayer_peer is ENetMultiplayerPeer and network_send_timer <= 0.0:
         rpc("_receive_remote_state", multiplayer.get_unique_id(), player.global_position, player.rotation.y)
         network_send_timer = 0.05
 
