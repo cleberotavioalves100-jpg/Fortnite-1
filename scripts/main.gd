@@ -1,6 +1,8 @@
 const JoystickScript = preload("res://scripts/virtual_joystick.gd")
 extends Node3D
 
+const JoystickScript = preload("res://scripts/virtual_joystick.gd")
+
 # Fortnite 1 — protótipo original em Godot 4
 # Controles: WASD, mouse, Espaço, Shift, 1/2/3 e clique esquerdo.
 
@@ -41,12 +43,16 @@ var hud_update_timer := 0.0
 var mobile_input := {"forward": false, "back": false, "left": false, "right": false, "sprint": false}
 var touch_look_sensitivity := 0.0035
 var joystick_input := Vector2.ZERO
+var ammo_count := 120
+var medkit_count := 0
+var weapon_pickups := 0
 
 func _ready() -> void:
     randomize()
     _create_environment()
     _create_map()
     _create_player()
+    _create_loot_spawns()
     _create_hud()
     _create_mobile_controls()
     _create_build_preview()
@@ -714,6 +720,63 @@ func _create_mobile_controls() -> void:
     _mobile_button(right_pad, "RAMPA", Vector2(8, 166), Vector2(96, 30), func(): _select_piece(2))
     _mobile_button(right_pad, "ARMA −", Vector2(8, 204), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
     _mobile_button(right_pad, "ARMA +", Vector2(112, 204), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
+
+
+func _create_loot_spawns() -> void:
+    var drops := [
+        [Vector3(10, 0.55, -12), "ammo"], [Vector3(-14, 0.55, -8), "medkit"],
+        [Vector3(20, 0.55, 22), "shield"], [Vector3(-24, 0.55, 25), "weapon"],
+        [Vector3(48, 0.55, -42), "ammo"], [Vector3(-52, 0.55, -48), "medkit"],
+        [Vector3(55, 0.55, 54), "weapon"], [Vector3(4, 0.55, 28), "shield"],
+        [Vector3(-38, 0.55, 40), "ammo"], [Vector3(38, 0.55, -30), "medkit"]
+    ]
+    for drop in drops:
+        _spawn_loot_pickup(drop[0], drop[1])
+
+func _spawn_loot_pickup(pos: Vector3, kind: String) -> void:
+    var pickup := Area3D.new()
+    pickup.position = pos
+    pickup.name = "Loot_" + kind
+    var mesh_instance := MeshInstance3D.new()
+    var box := BoxMesh.new()
+    box.size = Vector3(0.72, 0.72, 0.72)
+    mesh_instance.mesh = box
+    var material := StandardMaterial3D.new()
+    match kind:
+        "ammo": material.albedo_color = Color(1.0, 0.72, 0.12)
+        "medkit": material.albedo_color = Color(0.18, 0.95, 0.38)
+        "shield": material.albedo_color = Color(0.15, 0.62, 1.0)
+        _: material.albedo_color = Color(0.78, 0.34, 1.0)
+    material.emission_enabled = true
+    material.emission = material.albedo_color * 0.5
+    mesh_instance.material_override = material
+    pickup.add_child(mesh_instance)
+    var collision := CollisionShape3D.new()
+    var sphere := SphereShape3D.new()
+    sphere.radius = 1.25
+    collision.shape = sphere
+    pickup.add_child(collision)
+    pickup.body_entered.connect(func(body):
+        if body == player:
+            _collect_loot_pickup(kind, pickup)
+    )
+    add_child(pickup)
+
+func _collect_loot_pickup(kind: String, pickup: Area3D) -> void:
+    match kind:
+        "ammo":
+            ammo_count += 30
+        "medkit":
+            medkit_count += 1
+            health = mini(100, health + 35)
+        "shield":
+            shield = mini(100, shield + 35)
+        "weapon":
+            weapon_pickups += 1
+            ammo_count += 20
+            _select_weapon(weapon_index + 1)
+    pickup.queue_free()
+    _update_hud()
 
 func _create_build_preview() -> void:
     preview = MeshInstance3D.new()
