@@ -1,169 +1,442 @@
 extends Node3D
 
+# Fortnite 1 — protótipo original em Godot 4
+# Controles: WASD, mouse, Espaço, Shift, 1/2/3 e clique esquerdo.
+
+const WALK_SPEED := 7.0
+const SPRINT_SPEED := 10.5
+const JUMP_VELOCITY := 7.0
+const GRAVITY := 20.0
+const BUILD_DISTANCE := 5.0
+const GRID_SIZE := 0.5
+
 var player: CharacterBody3D
+var camera_pivot: Node3D
 var camera: Camera3D
-var piece_label: Label
+var hud: CanvasLayer
+var info_label: Label
+var build_label: Label
+var status_label: Label
+var preview: MeshInstance3D
+
 var selected_piece := 0
-var pieces := ["PAREDE", "PISO", "RAMPA"]
+var piece_names := ["PAREDE", "PISO", "ESCADA"]
+var health := 100
+var shield := 100
+var wood := 500
+var mouse_sensitivity := 0.0024
+var look_pitch := -0.18
+var match_time := 0.0
 
 func _ready() -> void:
-    _make_world()
-    _make_player()
-    _make_hud()
+    randomize()
+    _create_environment()
+    _create_map()
+    _create_player()
+    _create_hud()
+    _create_build_preview()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _make_world() -> void:
-    var ground := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(220, 220)
-    ground.mesh = plane
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color(0.20, 0.48, 0.23)
-    ground.material_override = mat
-    add_child(ground)
+func _create_environment() -> void:
+    var world_environment := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.12, 0.32, 0.62)
+    sky_material.sky_horizon_color = Color(0.62, 0.78, 0.92)
+    sky_material.ground_bottom_color = Color(0.16, 0.20, 0.15)
+    sky_material.ground_horizon_color = Color(0.48, 0.55, 0.42)
+    sky.sky_material = sky_material
+    environment.sky = sky
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.68, 0.74, 0.86)
+    environment.ambient_light_energy = 0.65
+    world_environment.environment = environment
+    add_child(world_environment)
 
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-55, -25, 0)
-    sun.light_energy = 1.3
+    sun.rotation_degrees = Vector3(-48, -28, 0)
+    sun.light_energy = 1.25
+    sun.shadow_enabled = true
     add_child(sun)
 
+func _create_map() -> void:
+    # Chão com colisão para o personagem não atravessar o mapa.
+    var ground_body := StaticBody3D.new()
+    ground_body.name = "Ground"
+    var ground_mesh := MeshInstance3D.new()
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(240, 240)
+    ground_mesh.mesh = plane
+    var ground_material := StandardMaterial3D.new()
+    ground_material.albedo_color = Color(0.20, 0.43, 0.20)
+    ground_material.roughness = 1.0
+    ground_mesh.material_override = ground_material
+    ground_body.add_child(ground_mesh)
+
+    var ground_collision := CollisionShape3D.new()
+    var ground_shape := BoxShape3D.new()
+    ground_shape.size = Vector3(240, 1, 240)
+    ground_collision.shape = ground_shape
+    ground_collision.position.y = -0.5
+    ground_body.add_child(ground_collision)
+    add_child(ground_body)
+
+    # Caminho central e pequenos pontos de interesse.
+    _add_box_prop(Vector3(0, 0.04, 0), Vector3(12, 0.08, 240), Color(0.43, 0.39, 0.30), false)
+    _add_building(Vector3(15, 0, -14), Vector3(9, 5, 8), Color(0.63, 0.49, 0.31))
+    _add_building(Vector3(-18, 0, -9), Vector3(8, 4, 8), Color(0.55, 0.58, 0.62))
+    _add_building(Vector3(22, 0, 24), Vector3(10, 6, 9), Color(0.67, 0.58, 0.40))
+    _add_building(Vector3(-25, 0, 27), Vector3(8, 4, 10), Color(0.48, 0.58, 0.48))
+
+    for i in range(58):
+        var x := randf_range(-105.0, 105.0)
+        var z := randf_range(-105.0, 105.0)
+        if Vector2(x, z).length() < 13.0:
+            continue
+        if absf(x) < 8.0:
+            continue
+        _add_tree(Vector3(x, 0, z))
+
     for i in range(24):
-        var tree := MeshInstance3D.new()
-        var trunk := CylinderMesh.new()
-        trunk.top_radius = 0.25
-        trunk.bottom_radius = 0.35
-        trunk.height = 2.2
-        tree.mesh = trunk
-        tree.position = Vector3(randf_range(-90, 90), 1.1, randf_range(-90, 90))
-        var bark := StandardMaterial3D.new()
-        bark.albedo_color = Color(0.30, 0.16, 0.07)
-        tree.material_override = bark
-        add_child(tree)
+        var rock_position := Vector3(randf_range(-95.0, 95.0), 0.0, randf_range(-95.0, 95.0))
+        _add_rock(rock_position)
 
-        var crown := MeshInstance3D.new()
-        var foliage := SphereMesh.new()
-        foliage.radius = 1.5
-        foliage.height = 2.8
-        crown.mesh = foliage
-        crown.position = tree.position + Vector3(0, 2.1, 0)
-        var leaves := StandardMaterial3D.new()
-        leaves.albedo_color = Color(0.08, 0.34, 0.12)
-        crown.material_override = leaves
-        add_child(crown)
+func _add_box_prop(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
+    var root: Node3D
+    if solid:
+        root = StaticBody3D.new()
+    else:
+        root = Node3D.new()
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh_instance.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    mesh_instance.material_override = material
+    root.add_child(mesh_instance)
+    if solid:
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = size
+        collision.shape = shape
+        root.add_child(collision)
+    root.position = pos
+    add_child(root)
 
-    for p in [Vector3(12, 1.5, -12), Vector3(-18, 1.5, 8), Vector3(25, 1.5, 22)]:
-        var building := MeshInstance3D.new()
-        var box := BoxMesh.new()
-        box.size = Vector3(7, 3, 7)
-        building.mesh = box
-        building.position = p
-        var wall := StandardMaterial3D.new()
-        wall.albedo_color = Color(0.55, 0.48, 0.35)
-        building.material_override = wall
-        add_child(building)
+func _add_building(pos: Vector3, size: Vector3, color: Color) -> void:
+    var building := StaticBody3D.new()
+    building.position = pos + Vector3(0, size.y * 0.5, 0)
+    var mesh_instance := MeshInstance3D.new()
+    var box := BoxMesh.new()
+    box.size = size
+    mesh_instance.mesh = box
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.9
+    mesh_instance.material_override = material
+    building.add_child(mesh_instance)
 
-func _make_player() -> void:
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size
+    collision.shape = shape
+    building.add_child(collision)
+    add_child(building)
+
+    # Telhado simples para dar silhueta às construções.
+    var roof := MeshInstance3D.new()
+    var roof_mesh := PrismMesh.new()
+    roof_mesh.size = Vector3(size.x + 0.8, 1.2, size.z + 0.8)
+    roof.mesh = roof_mesh
+    roof.position = pos + Vector3(0, size.y + 0.5, 0)
+    var roof_material := StandardMaterial3D.new()
+    roof_material.albedo_color = color.darkened(0.22)
+    roof.material_override = roof_material
+    add_child(roof)
+
+func _add_tree(pos: Vector3) -> void:
+    var tree := Node3D.new()
+    tree.position = pos
+    var trunk := MeshInstance3D.new()
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.22
+    trunk_mesh.bottom_radius = 0.34
+    trunk_mesh.height = 2.4
+    trunk.mesh = trunk_mesh
+    trunk.position.y = 1.2
+    var bark := StandardMaterial3D.new()
+    bark.albedo_color = Color(0.30, 0.17, 0.08)
+    trunk.material_override = bark
+    tree.add_child(trunk)
+
+    var crown := MeshInstance3D.new()
+    var crown_mesh := SphereMesh.new()
+    crown_mesh.radius = randf_range(1.25, 1.8)
+    crown_mesh.height = 2.8
+    crown.mesh = crown_mesh
+    crown.position.y = 3.0
+    var leaves := StandardMaterial3D.new()
+    leaves.albedo_color = Color(0.07, randf_range(0.25, 0.38), 0.11)
+    crown.material_override = leaves
+    tree.add_child(crown)
+    add_child(tree)
+
+func _add_rock(pos: Vector3) -> void:
+    var rock := MeshInstance3D.new()
+    var mesh := SphereMesh.new()
+    mesh.radius = randf_range(0.45, 1.0)
+    mesh.height = randf_range(0.7, 1.5)
+    rock.mesh = mesh
+    rock.position = pos + Vector3(0, mesh.height * 0.35, 0)
+    rock.scale = Vector3(randf_range(0.8, 1.5), 0.8, randf_range(0.8, 1.5))
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.38, 0.40, 0.38)
+    rock.material_override = material
+    add_child(rock)
+
+func _create_player() -> void:
     player = CharacterBody3D.new()
-    player.position = Vector3(0, 1.2, 0)
-    var shape := CollisionShape3D.new()
+    player.name = "Player"
+    player.position = Vector3(0, 1.1, 8)
+
+    var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
     capsule.height = 1.8
     capsule.radius = 0.42
-    shape.shape = capsule
-    player.add_child(shape)
+    collision.shape = capsule
+    player.add_child(collision)
 
     var body := MeshInstance3D.new()
-    var mesh := CapsuleMesh.new()
-    mesh.height = 1.8
-    mesh.radius = 0.42
-    body.mesh = mesh
-    var skin := StandardMaterial3D.new()
-    skin.albedo_color = Color(0.15, 0.45, 0.95)
-    body.material_override = skin
+    var body_mesh := CapsuleMesh.new()
+    body_mesh.height = 1.8
+    body_mesh.radius = 0.42
+    body.mesh = body_mesh
+    var body_material := StandardMaterial3D.new()
+    body_material.albedo_color = Color(0.12, 0.39, 0.92)
+    body_material.roughness = 0.65
+    body.material_override = body_material
     player.add_child(body)
 
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.28
+    head_mesh.height = 0.56
+    head.mesh = head_mesh
+    head.position.y = 1.05
+    var head_material := StandardMaterial3D.new()
+    head_material.albedo_color = Color(0.88, 0.68, 0.52)
+    head.material_override = head_material
+    player.add_child(head)
+
+    camera_pivot = Node3D.new()
+    camera_pivot.position = Vector3(0, 1.35, 0)
+    player.add_child(camera_pivot)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 2.2, 5.5)
-    camera.rotation_degrees.x = -12
-    player.add_child(camera)
+    camera.position = Vector3(0, 1.0, 5.6)
+    camera.fov = 75
+    camera_pivot.add_child(camera)
     camera.current = true
     add_child(player)
 
-func _make_hud() -> void:
-    var layer := CanvasLayer.new()
-    layer.name = "CanvasLayer"
-    add_child(layer)
-    var info := Label.new()
-    info.position = Vector2(18, 16)
-    info.add_theme_font_size_override("font_size", 22)
-    info.text = "FORTNITE 1  |  WASD: mover  •  Espaço: pular\n1/2/3: construção  •  Clique: construir  •  Esc: mouse"
-    layer.add_child(info)
+func _create_hud() -> void:
+    hud = CanvasLayer.new()
+    hud.name = "HUD"
+    add_child(hud)
 
-    piece_label = Label.new()
-    piece_label.position = Vector2(18, 90)
-    piece_label.add_theme_font_size_override("font_size", 24)
-    _update_piece_label()
-    layer.add_child(piece_label)
+    var top_panel := PanelContainer.new()
+    top_panel.position = Vector2(16, 14)
+    top_panel.custom_minimum_size = Vector2(340, 112)
+    hud.add_child(top_panel)
+    var top_text := VBoxContainer.new()
+    top_panel.add_child(top_text)
+
+    var title := Label.new()
+    title.text = "FORTNITE 1  •  PROTÓTIPO"
+    title.add_theme_font_size_override("font_size", 20)
+    top_text.add_child(title)
+
+    status_label = Label.new()
+    status_label.add_theme_font_size_override("font_size", 17)
+    top_text.add_child(status_label)
+
+    info_label = Label.new()
+    info_label.position = Vector2(18, 145)
+    info_label.add_theme_font_size_override("font_size", 15)
+    info_label.text = "WASD mover  •  Shift correr  •  Espaço pular\nMouse olhar  •  1/2/3 construir  •  Clique colocar"
+    hud.add_child(info_label)
+
+    build_label = Label.new()
+    build_label.anchor_left = 0.5
+    build_label.anchor_right = 0.5
+    build_label.anchor_top = 1.0
+    build_label.anchor_bottom = 1.0
+    build_label.offset_left = -130
+    build_label.offset_right = 130
+    build_label.offset_top = -74
+    build_label.offset_bottom = -38
+    build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    build_label.add_theme_font_size_override("font_size", 22)
+    hud.add_child(build_label)
+
+    var crosshair := Label.new()
+    crosshair.text = "+"
+    crosshair.anchor_left = 0.5
+    crosshair.anchor_right = 0.5
+    crosshair.anchor_top = 0.5
+    crosshair.anchor_bottom = 0.5
+    crosshair.offset_left = -8
+    crosshair.offset_right = 8
+    crosshair.offset_top = -15
+    crosshair.offset_bottom = 15
+    crosshair.add_theme_font_size_override("font_size", 26)
+    crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hud.add_child(crosshair)
+    _update_hud()
+
+func _create_build_preview() -> void:
+    preview = MeshInstance3D.new()
+    preview.name = "BuildPreview"
+    var box := BoxMesh.new()
+    box.size = Vector3(3.5, 2.8, 0.22)
+    preview.mesh = box
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.3, 0.85, 1.0, 0.35)
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    preview.material_override = material
+    add_child(preview)
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        player.rotate_y(-event.relative.x * 0.0025)
-        camera.rotate_x(-event.relative.y * 0.002)
-        camera.rotation.x = clamp(camera.rotation.x, -1.1, 0.5)
-    elif event is InputEventKey and event.pressed:
-        if event.keycode == KEY_ESCAPE:
-            Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-        elif event.keycode == KEY_1:
-            _select_piece(0)
-        elif event.keycode == KEY_2:
-            _select_piece(1)
-        elif event.keycode == KEY_3:
-            _select_piece(2)
-        elif event.keycode == KEY_SPACE and player.is_on_floor():
-            player.velocity.y = 7.0
+        player.rotate_y(-event.relative.x * mouse_sensitivity)
+        look_pitch = clampf(look_pitch - event.relative.y * mouse_sensitivity, -0.75, 0.42)
+        camera_pivot.rotation.x = look_pitch
+    elif event is InputEventKey and event.pressed and not event.echo:
+        match event.keycode:
+            KEY_ESCAPE:
+                Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+            KEY_1:
+                _select_piece(0)
+            KEY_2:
+                _select_piece(1)
+            KEY_3:
+                _select_piece(2)
+            KEY_SPACE:
+                if player.is_on_floor():
+                    player.velocity.y = JUMP_VELOCITY
     elif event is InputEventMouseButton and event.pressed:
         if event.button_index == MOUSE_BUTTON_LEFT:
             if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
                 Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
             else:
-                _build_piece()
+                _place_build_piece()
 
 func _select_piece(index: int) -> void:
-    selected_piece = index
-    _update_piece_label()
+    selected_piece = clampi(index, 0, piece_names.size() - 1)
+    _update_hud()
+    _update_preview_mesh()
 
-func _update_piece_label() -> void:
-    if is_instance_valid(piece_label):
-        piece_label.text = "Construção: " + pieces[selected_piece]
-
-func _build_piece() -> void:
-    var block := MeshInstance3D.new()
+func _update_preview_mesh() -> void:
     var box := BoxMesh.new()
     match selected_piece:
         0:
-            box.size = Vector3(3.5, 2.8, 0.25)
+            box.size = Vector3(3.5, 2.8, 0.22)
         1:
-            box.size = Vector3(3.5, 0.2, 3.5)
+            box.size = Vector3(3.5, 0.22, 3.5)
         2:
             box.size = Vector3(3.5, 0.25, 3.5)
-    block.mesh = box
+    preview.mesh = box
+
+func _get_build_transform() -> Transform3D:
+    var forward := -player.global_transform.basis.z
+    var target := player.global_position + forward * BUILD_DISTANCE
+    var snapped_x := snappedf(target.x, GRID_SIZE)
+    var snapped_z := snappedf(target.z, GRID_SIZE)
+    var yaw := player.rotation.y
+    var height := 1.5
+    if selected_piece == 1:
+        height = 0.15
+    elif selected_piece == 2:
+        height = 0.55
+    var basis := Basis(Vector3.UP, yaw)
+    return Transform3D(basis, Vector3(snapped_x, height, snapped_z))
+
+func _place_build_piece() -> void:
+    if wood < 10:
+        info_label.text = "Sem madeira suficiente! Explore o mapa."
+        return
+    var piece := StaticBody3D.new()
+    piece.name = "Build_" + piece_names[selected_piece]
+    var mesh_instance := MeshInstance3D.new()
+    var box := BoxMesh.new()
+    match selected_piece:
+        0:
+            box.size = Vector3(3.5, 2.8, 0.22)
+        1:
+            box.size = Vector3(3.5, 0.22, 3.5)
+        2:
+            box.size = Vector3(3.5, 0.25, 3.5)
+    mesh_instance.mesh = box
     var material := StandardMaterial3D.new()
     material.albedo_color = Color(0.48, 0.27, 0.11)
-    block.material_override = material
-    var forward := -player.global_transform.basis.z
-    block.position = player.global_position + forward * 4.0 + Vector3(0, 1.5, 0)
+    material.roughness = 0.85
+    mesh_instance.material_override = material
+    piece.add_child(mesh_instance)
+
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = box.size
+    collision.shape = shape
+    piece.add_child(collision)
+    piece.global_transform = _get_build_transform()
     if selected_piece == 2:
-        block.rotation_degrees.x = -25
-    add_child(block)
+        piece.rotate_object_local(Vector3.RIGHT, deg_to_rad(-22))
+    add_child(piece)
+    wood -= 10
+    _update_hud()
+
+func _update_hud() -> void:
+    if is_instance_valid(status_label):
+        status_label.text = "VIDA  %d/100     ESCUDO  %d/100\nMADEIRA  %d     TEMPO  %02d:%02d" % [health, shield, wood, int(match_time) / 60, int(match_time) % 60]
+    if is_instance_valid(build_label):
+        build_label.text = "CONSTRUÇÃO: %s   |   10 MADEIRA" % piece_names[selected_piece]
+
+func _process(delta: float) -> void:
+    match_time += delta
+    if is_instance_valid(preview) and is_instance_valid(player):
+        preview.global_transform = _get_build_transform()
+    if int(match_time) % 2 == 0:
+        _update_hud()
 
 func _physics_process(delta: float) -> void:
-    var input_dir := Vector2(
-        Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
-        Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
-    )
-    var direction := (player.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
-    player.velocity.x = direction.x * 7.0
-    player.velocity.z = direction.z * 7.0
+    if not is_instance_valid(player):
+        return
+
+    var input_vector := Vector2.ZERO
+    if Input.is_key_pressed(KEY_A):
+        input_vector.x -= 1.0
+    if Input.is_key_pressed(KEY_D):
+        input_vector.x += 1.0
+    if Input.is_key_pressed(KEY_W):
+        input_vector.y -= 1.0
+    if Input.is_key_pressed(KEY_S):
+        input_vector.y += 1.0
+    input_vector = input_vector.normalized()
+
+    var forward := -player.global_transform.basis.z
+    var right := player.global_transform.basis.x
+    var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
+    var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
+    player.velocity.x = move_direction.x * speed
+    player.velocity.z = move_direction.z * speed
+
     if not player.is_on_floor():
-        player.velocity.y -= 18.0 * delta
+        player.velocity.y -= GRAVITY * delta
+    elif player.velocity.y < 0.0:
+        player.velocity.y = 0.0
+
     player.move_and_slide()
