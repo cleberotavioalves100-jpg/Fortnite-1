@@ -37,6 +37,7 @@ var arm_left: Node3D
 var arm_right: Node3D
 var walk_phase := 0.0
 var hud_update_timer := 0.0
+var mobile_input := {"forward": false, "back": false, "left": false, "right": false, "sprint": false}
 
 func _ready() -> void:
     randomize()
@@ -44,6 +45,7 @@ func _ready() -> void:
     _create_map()
     _create_player()
     _create_hud()
+    _create_mobile_controls()
     _create_build_preview()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -631,6 +633,79 @@ func _create_hud() -> void:
     hud.add_child(weapon_label)
     _update_hud()
 
+func _mobile_button(parent: Control, label_text: String, pos: Vector2, size: Vector2, callback: Callable = Callable()) -> Button:
+    var button := Button.new()
+    button.text = label_text
+    button.position = pos
+    button.size = size
+    button.add_theme_font_size_override("font_size", 17)
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.035, 0.09, 0.16, 0.78)
+    normal.border_color = Color(0.28, 0.76, 1.0, 0.95)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(12)
+    button.add_theme_stylebox_override("normal", normal)
+    var pressed := normal.duplicate()
+    pressed.bg_color = Color(0.10, 0.38, 0.58, 0.95)
+    button.add_theme_stylebox_override("pressed", pressed)
+    parent.add_child(button)
+    if callback.is_valid():
+        button.pressed.connect(callback)
+    return button
+
+func _create_mobile_controls() -> void:
+    if not DisplayServer.is_touchscreen_available():
+        return
+    var layer := Control.new()
+    layer.name = "MobileControls"
+    layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.mouse_filter = Control.MOUSE_FILTER_PASS
+    hud.add_child(layer)
+
+    var left_pad := Control.new()
+    left_pad.position = Vector2(24, -202)
+    left_pad.anchor_top = 1.0
+    left_pad.anchor_bottom = 1.0
+    left_pad.size = Vector2(190, 180)
+    layer.add_child(left_pad)
+    var up := _mobile_button(left_pad, "▲", Vector2(64, 0), Vector2(58, 54))
+    var down := _mobile_button(left_pad, "▼", Vector2(64, 116), Vector2(58, 54))
+    var left := _mobile_button(left_pad, "◀", Vector2(0, 58), Vector2(58, 54))
+    var right := _mobile_button(left_pad, "▶", Vector2(128, 58), Vector2(58, 54))
+    up.button_down.connect(func(): mobile_input["forward"] = true)
+    up.button_up.connect(func(): mobile_input["forward"] = false)
+    down.button_down.connect(func(): mobile_input["back"] = true)
+    down.button_up.connect(func(): mobile_input["back"] = false)
+    left.button_down.connect(func(): mobile_input["left"] = true)
+    left.button_up.connect(func(): mobile_input["left"] = false)
+    right.button_down.connect(func(): mobile_input["right"] = true)
+    right.button_up.connect(func(): mobile_input["right"] = false)
+
+    var sprint := _mobile_button(left_pad, "CORRER", Vector2(0, 116), Vector2(58, 54))
+    sprint.button_down.connect(func(): mobile_input["sprint"] = true)
+    sprint.button_up.connect(func(): mobile_input["sprint"] = false)
+
+    var right_pad := Control.new()
+    right_pad.anchor_left = 1.0
+    right_pad.anchor_right = 1.0
+    right_pad.anchor_top = 1.0
+    right_pad.anchor_bottom = 1.0
+    right_pad.offset_left = -230
+    right_pad.offset_top = -220
+    right_pad.offset_right = -18
+    right_pad.offset_bottom = -18
+    layer.add_child(right_pad)
+    _mobile_button(right_pad, "USAR", Vector2(112, 92), Vector2(92, 72), _fire_gadget)
+    var jump := _mobile_button(right_pad, "PULAR", Vector2(112, 12), Vector2(92, 64))
+    jump.pressed.connect(func():
+        if player.is_on_floor():
+            player.velocity.y = JUMP_VELOCITY
+    )
+    _mobile_button(right_pad, "CONSTRUIR", Vector2(8, 92), Vector2(96, 72), _place_build_piece)
+    _mobile_button(right_pad, "PAREDE", Vector2(8, 12), Vector2(96, 34), func(): _select_piece(0))
+    _mobile_button(right_pad, "PISO", Vector2(8, 50), Vector2(96, 34), func(): _select_piece(1))
+    _mobile_button(right_pad, "RAMPA", Vector2(8, 130), Vector2(96, 34), func(): _select_piece(2))
+
 func _create_build_preview() -> void:
     preview = MeshInstance3D.new()
     preview.name = "BuildPreview"
@@ -761,20 +836,20 @@ func _physics_process(delta: float) -> void:
         return
 
     var input_vector := Vector2.ZERO
-    if Input.is_key_pressed(KEY_A):
+    if Input.is_key_pressed(KEY_A) or mobile_input["left"]:
         input_vector.x -= 1.0
-    if Input.is_key_pressed(KEY_D):
+    if Input.is_key_pressed(KEY_D) or mobile_input["right"]:
         input_vector.x += 1.0
-    if Input.is_key_pressed(KEY_W):
+    if Input.is_key_pressed(KEY_W) or mobile_input["forward"]:
         input_vector.y -= 1.0
-    if Input.is_key_pressed(KEY_S):
+    if Input.is_key_pressed(KEY_S) or mobile_input["back"]:
         input_vector.y += 1.0
     input_vector = input_vector.normalized()
 
     var forward := -player.global_transform.basis.z
     var right := player.global_transform.basis.x
     var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-    var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
+    var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) or mobile_input["sprint"] else WALK_SPEED
     player.velocity.x = move_direction.x * speed
     player.velocity.z = move_direction.z * speed
 
