@@ -3,7 +3,7 @@ extends Node3D
 const JoystickScript = preload("res://scripts/virtual_joystick.gd")
 
 # Fortnite 1 — protótipo original em Godot 4
-# Controles: WASD, mouse, Espaço, Shift, 1/2/3 e clique esquerdo.
+# Controles: WASD, mouse, Espaço, Shift, Z/X/G construções, C câmera e clique esquerdo.
 
 const WALK_SPEED := 7.0
 const SPRINT_SPEED := 10.5
@@ -841,7 +841,7 @@ func _create_controls_settings() -> void:
     content.add_child(title)
     var mode_label := _hud_text("Modo detectado: " + input_mode, 13, Color(0.7, 0.9, 1.0))
     content.add_child(mode_label)
-    var commands := _hud_text("PC: WASD mover | Shift correr | Espaço pular\nZ parede | X piso | C rampa | clique usar\n\nControle: analógico esquerdo mover | direito olhar\nA pular | X usar | B construir | LB/RB equipamento\n\nCelular: joystick mover | arraste olhar\nBotões na tela: pular, usar e construções", 12)
+    var commands := _hud_text("PC: WASD mover | Shift correr | Espaço pular\nZ parede | X piso | G rampa | C câmera | clique usar\n\nControle: analógico esquerdo mover | direito olhar\nA pular | X usar | B construir | LB/RB equipamento\n\nCelular: joystick mover | arraste olhar\nBotões na tela: pular, usar e construções", 12)
     content.add_child(commands)
 
     var joystick_toggle := CheckButton.new()
@@ -970,9 +970,9 @@ func _unhandled_input(event: InputEvent) -> void:
                 _select_piece(0)
             KEY_X:
                 _select_piece(1)
-            KEY_C:
+            KEY_G:
                 _select_piece(2)
-            KEY_V:
+            KEY_C:
                 _toggle_camera()
             KEY_SPACE:
                 if player.is_on_floor():
