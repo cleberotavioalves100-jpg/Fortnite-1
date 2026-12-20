@@ -972,7 +972,7 @@ func _create_mobile_controls() -> void:
     right_pad.anchor_top = 1.0
     right_pad.anchor_bottom = 1.0
     right_pad.offset_left = -230
-    right_pad.offset_top = -220
+    right_pad.offset_top = -410
     right_pad.offset_right = -18
     right_pad.offset_bottom = -18
     layer.add_child(right_pad)
@@ -993,7 +993,8 @@ func _create_mobile_controls() -> void:
     _mobile_button(right_pad, "ARMA −", Vector2(8, 252), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
     _mobile_button(right_pad, "ARMA +", Vector2(112, 252), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
     _mobile_button(right_pad, "MENU", Vector2(8, 300), Vector2(92, 38), func(): _set_menu_open(not menu_open))
-    _mobile_button(right_pad, "SAIR", Vector2(112, 300), Vector2(92, 38), func(): get_tree().quit())
+    _mobile_button(right_pad, "CONFIG", Vector2(8, 344), Vector2(92, 38), func(): controls_settings_popup.popup_centered())
+    _mobile_button(right_pad, "SAIR", Vector2(112, 344), Vector2(92, 38), func(): get_tree().quit())
     _create_mobile_crosshair(layer)
 
 
