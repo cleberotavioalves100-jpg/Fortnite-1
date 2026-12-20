@@ -103,6 +103,15 @@ func _create_map() -> void:
     _add_building(Vector3(-18, 0, -9), Vector3(8, 4, 8), Color(0.55, 0.58, 0.62))
     _add_building(Vector3(22, 0, 24), Vector3(10, 6, 9), Color(0.67, 0.58, 0.40))
     _add_building(Vector3(-25, 0, 27), Vector3(8, 4, 10), Color(0.48, 0.58, 0.48))
+    # Novos pontos de interesse da ilha Battle Royale.
+    _add_building(Vector3(48, 0, -42), Vector3(13, 8, 12), Color(0.30, 0.48, 0.62))
+    _add_building(Vector3(-52, 0, -48), Vector3(12, 7, 11), Color(0.62, 0.39, 0.25))
+    _add_building(Vector3(55, 0, 54), Vector3(14, 9, 12), Color(0.42, 0.52, 0.39))
+    _add_battle_royale_road(Vector3(15, 0.06, -14), Vector3(48, 0.06, -42))
+    _add_battle_royale_road(Vector3(-18, 0.06, -9), Vector3(-52, 0.06, -48))
+    _add_battle_royale_road(Vector3(22, 0.06, 24), Vector3(55, 0.06, 54))
+    _add_battle_royale_road(Vector3(-25, 0.06, 27), Vector3(22, 0.06, 24))
+    _create_battle_royale_mountains()
 
     for i in range(58):
         var x := randf_range(-105.0, 105.0)
@@ -869,3 +878,49 @@ func _physics_process(delta: float) -> void:
         player.velocity.y = 0.0
 
     player.move_and_slide()
+
+
+func _add_battle_royale_road(start: Vector3, finish: Vector3) -> void:
+    var delta := finish - start
+    var road := MeshInstance3D.new()
+    var road_mesh := PlaneMesh.new()
+    road_mesh.size = Vector2(5.5, delta.length())
+    road.mesh = road_mesh
+    road.position = (start + finish) * 0.5
+    road.rotation.y = atan2(delta.x, delta.z)
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.35, 0.36, 0.34)
+    material.roughness = 1.0
+    road.material_override = material
+    add_child(road)
+
+
+func _create_battle_royale_mountains() -> void:
+    var mountain_spots := [
+        Vector3(-108, 0, -78), Vector3(-112, 0, 25),
+        Vector3(-75, 0, 108), Vector3(8, 0, 112),
+        Vector3(92, 0, 98), Vector3(110, 0, 35),
+        Vector3(108, 0, -70), Vector3(35, 0, -110)
+    ]
+    for i in range(mountain_spots.size()):
+        var mountain := StaticBody3D.new()
+        mountain.position = mountain_spots[i] + Vector3(0, 5.0, 0)
+        var mesh_instance := MeshInstance3D.new()
+        var mountain_mesh := SphereMesh.new()
+        mountain_mesh.radius = 1.0
+        mountain_mesh.height = 2.0
+        mesh_instance.mesh = mountain_mesh
+        var size := Vector3(13.0 + float(i % 3) * 3.0, 9.0 + float(i % 2) * 3.0, 12.0 + float(i % 4) * 2.0)
+        mesh_instance.scale = size
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.30, 0.39, 0.31)
+        material.roughness = 1.0
+        mesh_instance.material_override = material
+        mountain.add_child(mesh_instance)
+        var collision := CollisionShape3D.new()
+        var shape := SphereShape3D.new()
+        shape.radius = 8.0
+        collision.shape = shape
+        collision.scale = size / 16.0
+        mountain.add_child(collision)
+        add_child(mountain)
