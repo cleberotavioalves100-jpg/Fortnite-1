@@ -152,7 +152,7 @@ func _create_map() -> void:
 
     for i in range(92):
         var x := randf_range(-210.0, 210.0)
-        var z := randf_range(-140.0, 140.0)
+        var z := randf_range(-210.0, 210.0)
         if Vector2(x, z).length() < 13.0:
             continue
         if absf(x) < 8.0:
@@ -160,11 +160,11 @@ func _create_map() -> void:
         _add_tree(Vector3(x, 0, z))
 
     for i in range(38):
-        var rock_position := Vector3(randf_range(-200.0, 200.0), 0.0, randf_range(-130.0, 130.0))
+        var rock_position := Vector3(randf_range(-200.0, 200.0), 0.0, randf_range(-200.0, 200.0))
         _add_rock(rock_position)
     _create_grass_multimesh(420)
     for i in range(30):
-        _add_critter(Vector3(randf_range(-185.0, 185.0), 0.0, randf_range(-120.0, 120.0)), i % 2 == 0)
+        _add_critter(Vector3(randf_range(-185.0, 185.0), 0.0, randf_range(-185.0, 185.0)), i % 2 == 0)
     for i in range(7):
         _add_npc(Vector3(randf_range(-34.0, 34.0), 0.0, randf_range(-35.0, 35.0)))
 
