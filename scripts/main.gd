@@ -957,11 +957,6 @@ func _create_controls_settings() -> void:
     )
     content.add_child(close_button)
     add_child(controls_settings_popup)
-    settings_button.pressed.connect(func():
-        mode_label.text = "Modo detectado: " + input_mode
-        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-        controls_settings_popup.popup_centered()
-    )
     _create_pause_menu()
 
 
@@ -980,6 +975,7 @@ func _create_pause_menu() -> void:
     config_button.text = "CONFIGURAÇÕES"
     config_button.pressed.connect(func():
         _set_menu_open(false)
+        mode_label.text = "Modo detectado: " + input_mode
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         controls_settings_popup.popup_centered()
     )
