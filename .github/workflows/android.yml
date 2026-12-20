@@ -58,6 +58,11 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
 
+      - name: Gerar chave de assinatura de depuração
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+
       - name: Verificar projeto e exportar APK
         run: |
           set -o pipefail
