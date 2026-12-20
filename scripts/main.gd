@@ -502,7 +502,9 @@ func _create_player() -> void:
     camera_pivot.position = Vector3(0, 1.35, 0)
     player.add_child(camera_pivot)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 1.0, 5.6)
+    # Câmera sobre o ombro direito: desloca personagem à esquerda
+    # sem mover a mira do centro da tela.
+    camera.position = Vector3(1.15, 1.0, 5.6)
     camera.fov = 75
     camera.far = 220.0
     camera_pivot.add_child(camera)
