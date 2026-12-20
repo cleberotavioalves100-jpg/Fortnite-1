@@ -38,6 +38,11 @@ var leg_right: Node3D
 var arm_left: Node3D
 var arm_right: Node3D
 var walk_phase := 0.0
+var camera_zoomed_out := false
+var network_send_timer := 0.0
+var remote_players: Dictionary = {}
+var network_label: Label
+var ip_input: LineEdit
 var hud_update_timer := 0.0
 var mobile_input := {"forward": false, "back": false, "left": false, "right": false, "sprint": false}
 var touch_look_sensitivity := 0.0035
@@ -54,6 +59,7 @@ func _ready() -> void:
     _create_loot_spawns()
     _create_hud()
     _create_mobile_controls()
+    _create_multiplayer_controls()
     _create_build_preview()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -712,7 +718,8 @@ func _create_mobile_controls() -> void:
     right_pad.offset_right = -18
     right_pad.offset_bottom = -18
     layer.add_child(right_pad)
-    _mobile_button(right_pad, "USAR", Vector2(112, 92), Vector2(92, 72), _fire_gadget)
+    _mobile_button(right_pad, "CÂMERA", Vector2(112, 92), Vector2(92, 42), _toggle_camera)
+    _mobile_button(right_pad, "USAR", Vector2(112, 140), Vector2(92, 52), _fire_gadget)
     var jump := _mobile_button(right_pad, "PULAR", Vector2(112, 12), Vector2(92, 64))
     jump.pressed.connect(func():
         if player.is_on_floor():
@@ -821,6 +828,8 @@ func _unhandled_input(event: InputEvent) -> void:
                 _select_piece(1)
             KEY_C:
                 _select_piece(2)
+            KEY_V:
+                _toggle_camera()
             KEY_SPACE:
                 if player.is_on_floor():
                     player.velocity.y = JUMP_VELOCITY
@@ -942,6 +951,134 @@ func _physics_process(delta: float) -> void:
         player.velocity.y = 0.0
 
     player.move_and_slide()
+
+    # Animação procedural simples: braços e pernas alternam durante a caminhada.
+    var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+    if horizontal_speed > 0.15:
+        walk_phase += delta * (10.0 if speed == SPRINT_SPEED else 7.0)
+        var swing := sin(walk_phase) * clampf(horizontal_speed / SPRINT_SPEED, 0.0, 1.0)
+        leg_left.rotation.x = swing * 0.72
+        leg_right.rotation.x = -swing * 0.72
+        arm_left.rotation.x = -swing * 0.48
+        arm_right.rotation.x = swing * 0.48
+    else:
+        leg_left.rotation.x = move_toward(leg_left.rotation.x, 0.0, delta * 4.0)
+        leg_right.rotation.x = move_toward(leg_right.rotation.x, 0.0, delta * 4.0)
+        arm_left.rotation.x = move_toward(arm_left.rotation.x, 0.0, delta * 4.0)
+        arm_right.rotation.x = move_toward(arm_right.rotation.x, 0.0, delta * 4.0)
+
+    network_send_timer -= delta
+    if multiplayer.multiplayer_peer != null and network_send_timer <= 0.0:
+        rpc("_receive_remote_state", multiplayer.get_unique_id(), player.global_position, player.rotation.y)
+        network_send_timer = 0.05
+
+
+func _toggle_camera() -> void:
+    camera_zoomed_out = not camera_zoomed_out
+    camera.position = Vector3(1.15, 1.0, 7.2) if camera_zoomed_out else Vector3(1.15, 1.0, 5.6)
+
+
+func _create_multiplayer_controls() -> void:
+    var panel := _hud_panel(hud, Vector4(0.5, 0.0, 0.5, 0.0), Vector4(-205, 12, 205, 78))
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 5)
+    panel.add_child(row)
+    ip_input = LineEdit.new()
+    ip_input.placeholder_text = "IP do anfitrião"
+    ip_input.text = "127.0.0.1"
+    ip_input.custom_minimum_size = Vector2(112, 34)
+    row.add_child(ip_input)
+    var host_button := Button.new()
+    host_button.text = "CRIAR"
+    host_button.pressed.connect(_start_host)
+    row.add_child(host_button)
+    var join_button := Button.new()
+    join_button.text = "ENTRAR"
+    join_button.pressed.connect(_join_host)
+    row.add_child(join_button)
+    network_label = _hud_text("MULTIPLAYER: desconectado", 11, Color(0.72, 0.9, 1.0))
+    network_label.anchor_left = 0.5
+    network_label.anchor_right = 0.5
+    network_label.offset_left = -180
+    network_label.offset_right = 180
+    network_label.offset_top = 82
+    network_label.offset_bottom = 102
+    network_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hud.add_child(network_label)
+
+
+func _start_host() -> void:
+    var peer := ENetMultiplayerPeer.new()
+    var error := peer.create_server(2456, 8)
+    if error != OK:
+        network_label.text = "Falha ao criar sala: %s" % error
+        return
+    multiplayer.multiplayer_peer = peer
+    multiplayer.peer_disconnected.connect(_remove_remote_player)
+    network_label.text = "SALA criada • porta 2456 • informe seu IP"
+
+
+func _join_host() -> void:
+    var address := ip_input.text.strip_edges()
+    if address.is_empty():
+        network_label.text = "Digite o IP de quem criou a sala."
+        return
+    var peer := ENetMultiplayerPeer.new()
+    var error := peer.create_client(address, 2456)
+    if error != OK:
+        network_label.text = "Não foi possível conectar: %s" % error
+        return
+    multiplayer.multiplayer_peer = peer
+    multiplayer.peer_disconnected.connect(_remove_remote_player)
+    network_label.text = "Conectando a %s..." % address
+
+
+@rpc("any_peer", "unreliable")
+func _receive_remote_state(peer_id: int, remote_position: Vector3, remote_yaw: float) -> void:
+    if peer_id == multiplayer.get_unique_id():
+        return
+    var avatar: Node3D = remote_players.get(peer_id)
+    if not is_instance_valid(avatar):
+        avatar = _create_remote_avatar(peer_id)
+        remote_players[peer_id] = avatar
+    avatar.position = remote_position
+    avatar.rotation.y = remote_yaw
+    if is_instance_valid(network_label):
+        network_label.text = "MULTIPLAYER: %d jogador(es) conectado(s)" % (remote_players.size() + 1)
+
+
+func _create_remote_avatar(peer_id: int) -> Node3D:
+    var avatar := Node3D.new()
+    avatar.name = "RemotePlayer_%d" % peer_id
+    var torso := MeshInstance3D.new()
+    var torso_mesh := CapsuleMesh.new()
+    torso_mesh.radius = 0.38
+    torso_mesh.height = 1.0
+    torso.mesh = torso_mesh
+    var torso_mat := StandardMaterial3D.new()
+    torso_mat.albedo_color = Color(0.95, 0.48, 0.12)
+    torso.material_override = torso_mat
+    torso.position.y = 0.05
+    avatar.add_child(torso)
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.27
+    head.mesh = head_mesh
+    head.position.y = 0.88
+    var head_mat := StandardMaterial3D.new()
+    head_mat.albedo_color = Color(0.88, 0.68, 0.52)
+    head.material_override = head_mat
+    avatar.add_child(head)
+    add_child(avatar)
+    return avatar
+
+
+func _remove_remote_player(peer_id: int) -> void:
+    if remote_players.has(peer_id):
+        var avatar: Node3D = remote_players[peer_id]
+        if is_instance_valid(avatar):
+            avatar.queue_free()
+        remote_players.erase(peer_id)
 
 
 func _add_battle_royale_road(start: Vector3, finish: Vector3) -> void:
