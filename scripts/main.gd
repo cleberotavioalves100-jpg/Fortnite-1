@@ -60,6 +60,8 @@ var fps_label: Label
 var graphics_quality := 1
 var shadows_enabled := true
 var sun_light: DirectionalLight3D
+var pause_menu_panel: PanelContainer
+var menu_open := false
 
 func _ready() -> void:
     randomize()
@@ -419,13 +421,67 @@ func _make_limb(parent: Node3D, pos: Vector3, radius: float, height: float, colo
     return pivot
 
 func _create_weapon_model() -> void:
+    # Blaster 3D estilizado feito com peças geométricas leves.
     weapon_model = MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(0.18, 0.16, 0.72)
-    weapon_model.mesh = mesh
-    weapon_model.position = Vector3(0.42, -0.28, -0.72)
+    weapon_model.name = "Blaster3D"
+    weapon_model.position = Vector3(0.38, -0.28, -0.68)
     camera.add_child(weapon_model)
+    var body_mesh := BoxMesh.new()
+    body_mesh.size = Vector3(0.20, 0.17, 0.62)
+    weapon_model.mesh = body_mesh
+    var body_mat := StandardMaterial3D.new()
+    body_mat.albedo_color = Color(0.12, 0.17, 0.24)
+    body_mat.metallic = 0.72
+    body_mat.roughness = 0.28
+    weapon_model.material_override = body_mat
+    var barrel := MeshInstance3D.new()
+    var barrel_mesh := CylinderMesh.new()
+    barrel_mesh.top_radius = 0.045
+    barrel_mesh.bottom_radius = 0.065
+    barrel_mesh.height = 0.34
+    barrel.mesh = barrel_mesh
+    barrel.rotation.x = PI / 2.0
+    barrel.position = Vector3(0, 0.015, -0.43)
+    barrel.material_override = body_mat
+    weapon_model.add_child(barrel)
+    var grip := MeshInstance3D.new()
+    var grip_mesh := BoxMesh.new()
+    grip_mesh.size = Vector3(0.12, 0.28, 0.16)
+    grip.mesh = grip_mesh
+    grip.position = Vector3(0, -0.19, 0.12)
+    grip.rotation.x = -0.18
+    grip.material_override = body_mat
+    weapon_model.add_child(grip)
+    var top_rail := MeshInstance3D.new()
+    var rail_mesh := BoxMesh.new()
+    rail_mesh.size = Vector3(0.10, 0.045, 0.30)
+    top_rail.mesh = rail_mesh
+    top_rail.position = Vector3(0, 0.105, -0.08)
+    top_rail.material_override = body_mat
+    weapon_model.add_child(top_rail)
+    var energy_strip := MeshInstance3D.new()
+    var strip_mesh := BoxMesh.new()
+    strip_mesh.size = Vector3(0.035, 0.055, 0.38)
+    energy_strip.mesh = strip_mesh
+    energy_strip.position = Vector3(0.112, 0.015, -0.06)
+    var glow_mat := StandardMaterial3D.new()
+    glow_mat.albedo_color = Color(0.18, 0.82, 1.0)
+    glow_mat.emission_enabled = true
+    glow_mat.emission = Color(0.08, 0.55, 1.0)
+    energy_strip.material_override = glow_mat
+    weapon_model.add_child(energy_strip)
+    var muzzle := MeshInstance3D.new()
+    var muzzle_mesh := CylinderMesh.new()
+    muzzle_mesh.top_radius = 0.075
+    muzzle_mesh.bottom_radius = 0.075
+    muzzle_mesh.height = 0.08
+    muzzle.mesh = muzzle_mesh
+    muzzle.rotation.x = PI / 2.0
+    muzzle.position = Vector3(0, 0.015, -0.62)
+    muzzle.material_override = glow_mat
+    weapon_model.add_child(muzzle)
     _select_weapon(0)
+    _update_weapon_camera_visibility()
 
 func _select_weapon(index: int) -> void:
     weapon_index = wrapi(index, 0, weapon_names.size())
@@ -829,7 +885,7 @@ func _update_input_mode(force: bool = false) -> void:
 
 func _create_controls_settings() -> void:
     var settings_button := Button.new()
-    settings_button.text = "⚙ CONTROLES"
+    settings_button.text = "⚙ CONFIG"
     settings_button.anchor_left = 1.0
     settings_button.anchor_right = 1.0
     settings_button.offset_left = -142
@@ -852,7 +908,7 @@ func _create_controls_settings() -> void:
     content.add_child(title)
     var mode_label := _hud_text("Modo detectado: " + input_mode, 13, Color(0.7, 0.9, 1.0))
     content.add_child(mode_label)
-    var commands := _hud_text("PC: WASD mover | Shift correr | Espaço pular\nZ parede | X piso | G rampa | C câmera | clique usar\n\nControle: analógico esquerdo mover | direito olhar\nA pular | X usar | B construir | LB/RB equipamento\n\nCelular: joystick mover | arraste olhar\nBotões na tela: pular, usar e construções", 12)
+    var commands := _hud_text("PC: WASD mover | Shift correr | Espaço pular\nM menu | CONFIG configurações | Z parede | X piso | G rampa | C câmera\n\nControle: analógico esquerdo mover | direito olhar\nA pular | X usar | B construir | LB/RB equipamento\n\nCelular: joystick mover | arraste olhar\nBotões na tela: pular, usar e construções", 12)
     content.add_child(commands)
 
     var fps_toggle := CheckButton.new()
@@ -908,6 +964,38 @@ func _create_controls_settings() -> void:
         mode_label.text = "Modo detectado: " + input_mode
         controls_settings_popup.popup_centered()
     )
+    _create_pause_menu()
+
+
+func _create_pause_menu() -> void:
+    pause_menu_panel = _hud_panel(hud, Vector4(0.5, 0.5, 0.5, 0.5), Vector4(-165, -145, 165, 145), Color(0.025, 0.045, 0.075, 0.96))
+    pause_menu_panel.visible = false
+    var menu_box := VBoxContainer.new()
+    menu_box.add_theme_constant_override("separation", 12)
+    pause_menu_panel.add_child(menu_box)
+    menu_box.add_child(_hud_text("FORTNITE-1 • MENU", 19, Color(0.48, 0.86, 1.0)))
+    var resume_button := Button.new()
+    resume_button.text = "CONTINUAR"
+    resume_button.pressed.connect(func(): _set_menu_open(false))
+    menu_box.add_child(resume_button)
+    var config_button := Button.new()
+    config_button.text = "CONFIGURAÇÕES"
+    config_button.pressed.connect(func():
+        _set_menu_open(false)
+        controls_settings_popup.popup_centered()
+    )
+    menu_box.add_child(config_button)
+    menu_box.add_child(_hud_text("M abre/fecha o menu\nC alterna primeira e terceira pessoa", 12))
+
+
+func _set_menu_open(open: bool) -> void:
+    menu_open = open
+    if is_instance_valid(pause_menu_panel):
+        pause_menu_panel.visible = open
+    if open:
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    elif input_mode == "PC":
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _create_loot_spawns() -> void:
@@ -993,8 +1081,13 @@ func _unhandled_input(event: InputEvent) -> void:
         camera_pivot.rotation.x = look_pitch
     elif event is InputEventKey and event.pressed and not event.echo:
         match event.keycode:
+            KEY_M:
+                _set_menu_open(not menu_open)
             KEY_ESCAPE:
-                Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+                if menu_open:
+                    _set_menu_open(false)
+                elif is_instance_valid(controls_settings_popup) and controls_settings_popup.visible:
+                    controls_settings_popup.hide()
             KEY_Q:
                 _select_weapon(weapon_index - 1)
             KEY_E:
@@ -1128,7 +1221,7 @@ func _process(delta: float) -> void:
         hud_update_timer = 0.25
 
 func _physics_process(delta: float) -> void:
-    if not is_instance_valid(player):
+    if not is_instance_valid(player) or menu_open:
         return
 
     var input_vector := joystick_input
@@ -1211,7 +1304,16 @@ func _set_shadows_enabled(enabled: bool) -> void:
 
 func _toggle_camera() -> void:
     camera_zoomed_out = not camera_zoomed_out
-    camera.position = Vector3(1.15, 1.0, 7.2) if camera_zoomed_out else Vector3(1.15, 1.0, 5.6)
+    if camera_zoomed_out:
+        camera.position = Vector3(1.15, 1.0, 5.6)
+    else:
+        camera.position = Vector3(0.0, 0.10, 0.12)
+    _update_weapon_camera_visibility()
+
+
+func _update_weapon_camera_visibility() -> void:
+    if is_instance_valid(weapon_model):
+        weapon_model.visible = not camera_zoomed_out
 
 
 func _create_multiplayer_controls() -> void:
