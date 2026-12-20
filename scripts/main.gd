@@ -30,7 +30,7 @@ var mouse_sensitivity := 0.0024
 var look_pitch := -0.18
 var match_time := 0.0
 var weapon_index := 0
-var weapon_names := ["Pulso", "Rajada de Luz", "Lança-Tinta", "Arco de Energia", "Plasma", "Raio Gelado", "Eco Sônico", "Bolhas", "Estrela Veloz", "Canhão de Brinquedo"]
+var weapon_names := ["Pulso", "Rajada de Luz", "Lança-Tinta", "Arco de Energia", "Plasma", "Raio Gelado", "Eco Sônico", "Bolhas", "Estrela Veloz", "Canhão de Brinquedo", "Disco Prisma", "Martelo de Ondas"]
 var weapon_model: MeshInstance3D
 var weapon_label: Label
 var leg_left: Node3D
@@ -110,7 +110,7 @@ func _create_map() -> void:
     ground_body.name = "Ground"
     var ground_mesh := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(300, 300)
+    plane.size = Vector2(440, 440)
     ground_mesh.mesh = plane
     var ground_material := StandardMaterial3D.new()
     ground_material.albedo_color = Color(0.20, 0.43, 0.20)
@@ -122,14 +122,14 @@ func _create_map() -> void:
 
     var ground_collision := CollisionShape3D.new()
     var ground_shape := BoxShape3D.new()
-    ground_shape.size = Vector3(300, 1, 300)
+    ground_shape.size = Vector3(440, 1, 440)
     ground_collision.shape = ground_shape
     ground_collision.position.y = -0.5
     ground_body.add_child(ground_collision)
     add_child(ground_body)
 
     # Caminho central e pequenos pontos de interesse.
-    _add_box_prop(Vector3(0, 0.04, 0), Vector3(12, 0.08, 300), Color(0.43, 0.39, 0.30), false)
+    _add_box_prop(Vector3(0, 0.04, 0), Vector3(12, 0.08, 440), Color(0.43, 0.39, 0.30), false)
     _add_building(Vector3(15, 0, -14), Vector3(9, 5, 8), Color(0.63, 0.49, 0.31))
     _add_building(Vector3(-18, 0, -9), Vector3(8, 4, 8), Color(0.55, 0.58, 0.62))
     _add_building(Vector3(22, 0, 24), Vector3(10, 6, 9), Color(0.67, 0.58, 0.40))
@@ -143,9 +143,14 @@ func _create_map() -> void:
     _add_battle_royale_road(Vector3(22, 0.06, 24), Vector3(55, 0.06, 54))
     _add_battle_royale_road(Vector3(-25, 0.06, 27), Vector3(22, 0.06, 24))
     _create_battle_royale_mountains()
+    _add_building(Vector3(145, 0, -128), Vector3(16, 9, 14), Color(0.34, 0.52, 0.68))
+    _add_building(Vector3(-150, 0, 132), Vector3(15, 8, 13), Color(0.58, 0.43, 0.31))
+    _add_building(Vector3(152, 0, 145), Vector3(18, 10, 15), Color(0.40, 0.57, 0.43))
+    _add_battle_royale_road(Vector3(55, 0.06, 54), Vector3(145, 0.06, -128))
+    _add_battle_royale_road(Vector3(-52, 0.06, -48), Vector3(-150, 0.06, 132))
 
     for i in range(92):
-        var x := randf_range(-140.0, 140.0)
+        var x := randf_range(-210.0, 210.0)
         var z := randf_range(-140.0, 140.0)
         if Vector2(x, z).length() < 13.0:
             continue
@@ -154,11 +159,11 @@ func _create_map() -> void:
         _add_tree(Vector3(x, 0, z))
 
     for i in range(38):
-        var rock_position := Vector3(randf_range(-130.0, 130.0), 0.0, randf_range(-130.0, 130.0))
+        var rock_position := Vector3(randf_range(-200.0, 200.0), 0.0, randf_range(-130.0, 130.0))
         _add_rock(rock_position)
     _create_grass_multimesh(420)
     for i in range(30):
-        _add_critter(Vector3(randf_range(-120.0, 120.0), 0.0, randf_range(-120.0, 120.0)), i % 2 == 0)
+        _add_critter(Vector3(randf_range(-185.0, 185.0), 0.0, randf_range(-120.0, 120.0)), i % 2 == 0)
     for i in range(7):
         _add_npc(Vector3(randf_range(-34.0, 34.0), 0.0, randf_range(-35.0, 35.0)))
 
@@ -484,16 +489,69 @@ func _create_weapon_model() -> void:
     muzzle.position = Vector3(0, 0.015, -0.62)
     muzzle.material_override = glow_mat
     weapon_model.add_child(muzzle)
+    var prism := Node3D.new()
+    prism.name = "PrismDiscVariant"
+    var disc := MeshInstance3D.new()
+    var disc_mesh := CylinderMesh.new()
+    disc_mesh.top_radius = 0.24
+    disc_mesh.bottom_radius = 0.24
+    disc_mesh.height = 0.12
+    disc.mesh = disc_mesh
+    disc.rotation.x = deg_to_rad(90)
+    var disc_mat := StandardMaterial3D.new()
+    disc_mat.albedo_color = Color(0.65, 0.28, 1.0)
+    disc_mat.emission_enabled = true
+    disc_mat.emission = Color(0.35, 0.08, 0.8)
+    disc.material_override = disc_mat
+    prism.add_child(disc)
+    var ring := MeshInstance3D.new()
+    var ring_mesh := TorusMesh.new()
+    ring_mesh.inner_radius = 0.18
+    ring_mesh.outer_radius = 0.29
+    ring.mesh = ring_mesh
+    ring.rotation.x = deg_to_rad(90)
+    ring.material_override = disc_mat
+    prism.add_child(ring)
+    weapon_model.add_child(prism)
+    var wave_hammer := Node3D.new()
+    wave_hammer.name = "WaveHammerVariant"
+    var hammer_head := MeshInstance3D.new()
+    var hammer_mesh := BoxMesh.new()
+    hammer_mesh.size = Vector3(0.42, 0.22, 0.18)
+    hammer_head.mesh = hammer_mesh
+    var hammer_mat := StandardMaterial3D.new()
+    hammer_mat.albedo_color = Color(0.12, 0.85, 0.68)
+    hammer_mat.metallic = 0.35
+    hammer_head.material_override = hammer_mat
+    wave_hammer.add_child(hammer_head)
+    var handle := MeshInstance3D.new()
+    var handle_mesh := CylinderMesh.new()
+    handle_mesh.top_radius = 0.035
+    handle_mesh.bottom_radius = 0.035
+    handle_mesh.height = 0.48
+    handle.mesh = handle_mesh
+    handle.position.y = -0.28
+    handle.material_override = body_mat
+    wave_hammer.add_child(handle)
+    weapon_model.add_child(wave_hammer)
+    prism.visible = false
+    wave_hammer.visible = false
     _select_weapon(0)
     _update_weapon_camera_visibility()
 
 func _select_weapon(index: int) -> void:
     weapon_index = wrapi(index, 0, weapon_names.size())
-    var colors := [Color(0.2,0.8,1.0), Color(0.9,0.4,0.2), Color(0.3,0.9,0.4), Color(0.7,0.4,1.0), Color(1.0,0.7,0.2), Color(0.4,0.9,1.0), Color(0.9,0.3,0.7), Color(0.3,0.8,0.9), Color(1.0,0.9,0.3), Color(0.8,0.8,0.8)]
+    var colors := [Color(0.2,0.8,1.0), Color(0.9,0.4,0.2), Color(0.3,0.9,0.4), Color(0.7,0.4,1.0), Color(1.0,0.7,0.2), Color(0.4,0.9,1.0), Color(0.9,0.3,0.7), Color(0.3,0.8,0.9), Color(1.0,0.9,0.3), Color(0.8,0.8,0.8), Color(0.55,0.3,1.0), Color(0.25,0.95,0.72)]
     var mat := StandardMaterial3D.new()
     mat.albedo_color = colors[weapon_index]
     mat.metallic = 0.3
     weapon_model.material_override = mat
+    var prism_variant := weapon_model.get_node_or_null("PrismDiscVariant")
+    var hammer_variant := weapon_model.get_node_or_null("WaveHammerVariant")
+    if is_instance_valid(prism_variant):
+        prism_variant.visible = weapon_index == 10
+    if is_instance_valid(hammer_variant):
+        hammer_variant.visible = weapon_index == 11
     _update_hud()
 
 func _fire_gadget() -> void:
@@ -1198,7 +1256,7 @@ func _update_hud() -> void:
     if is_instance_valid(build_label):
         build_label.text = "CONSTRUÇÃO: %s   |   10 MADEIRA" % piece_names[selected_piece]
     if is_instance_valid(weapon_label):
-        weapon_label.text = "EQUIPAMENTO %d/10: %s" % [weapon_index + 1, weapon_names[weapon_index]]
+        weapon_label.text = "EQUIPAMENTO %d/12: %s" % [weapon_index + 1, weapon_names[weapon_index]]
 
 func _process(delta: float) -> void:
     if is_instance_valid(fps_label):
