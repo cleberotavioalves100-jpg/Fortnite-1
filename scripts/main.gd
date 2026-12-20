@@ -499,7 +499,7 @@ func _create_player() -> void:
     add_child(player)
     _create_weapon_model()
 
-func _hud_panel(parent: Control, anchors: Vector4, offsets: Vector4, tint: Color = Color(0.035, 0.055, 0.09, 0.88)) -> PanelContainer:
+func _hud_panel(parent: Node, anchors: Vector4, offsets: Vector4, tint: Color = Color(0.035, 0.055, 0.09, 0.88)) -> PanelContainer:
     var panel := PanelContainer.new()
     panel.anchor_left = anchors.x
     panel.anchor_top = anchors.y
