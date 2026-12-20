@@ -160,6 +160,41 @@ func _add_building(pos: Vector3, size: Vector3, color: Color) -> void:
     shape.size = size
     collision.shape = shape
     building.add_child(collision)
+
+    # Janelas, molduras e porta dão escala e leitura visual às casas.
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.20, 0.58, 0.78)
+    glass.metallic = 0.18
+    glass.roughness = 0.22
+    var frame := StandardMaterial3D.new()
+    frame.albedo_color = Color(0.18, 0.20, 0.22)
+    frame.roughness = 0.8
+    var front_z := -size.z * 0.5 - 0.045
+    for side in [-1.0, 1.0]:
+        var frame_mesh := MeshInstance3D.new()
+        var frame_box := BoxMesh.new()
+        frame_box.size = Vector3(1.12, 1.0, 0.10)
+        frame_mesh.mesh = frame_box
+        frame_mesh.position = Vector3(side * size.x * 0.25, size.y * 0.58, front_z)
+        frame_mesh.material_override = frame
+        building.add_child(frame_mesh)
+        var glass_mesh := MeshInstance3D.new()
+        var glass_box := BoxMesh.new()
+        glass_box.size = Vector3(0.88, 0.76, 0.035)
+        glass_mesh.mesh = glass_box
+        glass_mesh.position = frame_mesh.position + Vector3(0, 0, -0.06)
+        glass_mesh.material_override = glass
+        building.add_child(glass_mesh)
+    var door := MeshInstance3D.new()
+    var door_box := BoxMesh.new()
+    door_box.size = Vector3(0.92, 1.9, 0.09)
+    door.mesh = door_box
+    door.position = Vector3(0, 0.96, front_z)
+    var door_mat := StandardMaterial3D.new()
+    door_mat.albedo_color = Color(0.24, 0.13, 0.07)
+    door_mat.roughness = 0.9
+    door.material_override = door_mat
+    building.add_child(door)
     add_child(building)
 
     # Telhado simples para dar silhueta às construções.
