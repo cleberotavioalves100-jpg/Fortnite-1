@@ -1,4 +1,3 @@
-const JoystickScript = preload("res://scripts/virtual_joystick.gd")
 extends Node3D
 
 const JoystickScript = preload("res://scripts/virtual_joystick.gd")
