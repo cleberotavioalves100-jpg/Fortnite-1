@@ -55,6 +55,11 @@ var joystick_input := Vector2.ZERO
 var ammo_count := 120
 var medkit_count := 0
 var weapon_pickups := 0
+var show_fps := false
+var fps_label: Label
+var graphics_quality := 1
+var shadows_enabled := true
+var sun_light: DirectionalLight3D
 
 func _ready() -> void:
     randomize()
@@ -90,6 +95,8 @@ func _create_environment() -> void:
     add_child(world_environment)
 
     var sun := DirectionalLight3D.new()
+    sun_light = sun
+    sun.name = "Sun"
     sun.rotation_degrees = Vector3(-48, -28, 0)
     sun.light_energy = 1.25
     sun.shadow_enabled = true
@@ -644,7 +651,11 @@ func _create_hud() -> void:
     build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hud.add_child(build_label)
 
-    info_label = _hud_text("WASD mover  •  SHIFT correr  •  ESPAÇO pular  •  Z/X/C construir", 12, Color(0.88, 0.93, 1.0))
+    info_label = _hud_text("WASD mover  •  SHIFT correr  •  ESPAÇO pular  •  Z/X/G construir  •  C câmera", 12, Color(0.88, 0.93, 1.0))
+    fps_label = _hud_text("FPS: --", 13, Color(0.7, 0.95, 1.0))
+    fps_label.position = Vector2(300, 42)
+    fps_label.visible = false
+    hud.add_child(fps_label)
     info_label.anchor_left = 0.5
     info_label.anchor_right = 0.5
     info_label.anchor_top = 0.0
@@ -829,7 +840,7 @@ func _create_controls_settings() -> void:
     hud.add_child(settings_button)
 
     controls_settings_popup = PopupPanel.new()
-    controls_settings_popup.size = Vector2i(360, 330)
+    controls_settings_popup.size = Vector2i(390, 470)
     var content := VBoxContainer.new()
     content.add_theme_constant_override("separation", 10)
     content.add_theme_constant_override("margin_left", 14)
@@ -843,6 +854,28 @@ func _create_controls_settings() -> void:
     content.add_child(mode_label)
     var commands := _hud_text("PC: WASD mover | Shift correr | Espaço pular\nZ parede | X piso | G rampa | C câmera | clique usar\n\nControle: analógico esquerdo mover | direito olhar\nA pular | X usar | B construir | LB/RB equipamento\n\nCelular: joystick mover | arraste olhar\nBotões na tela: pular, usar e construções", 12)
     content.add_child(commands)
+
+    var fps_toggle := CheckButton.new()
+    fps_toggle.text = "Mostrar FPS"
+    fps_toggle.button_pressed = show_fps
+    fps_toggle.toggled.connect(func(enabled: bool): show_fps = enabled)
+    content.add_child(fps_toggle)
+
+    var quality_label := _hud_text("QUALIDADE GRÁFICA", 12, Color(0.7, 0.9, 1.0))
+    content.add_child(quality_label)
+    var quality_option := OptionButton.new()
+    quality_option.add_item("Compatível / Econômico", 0)
+    quality_option.add_item("Equilibrado", 1)
+    quality_option.add_item("Alto", 2)
+    quality_option.select(graphics_quality)
+    quality_option.item_selected.connect(_set_graphics_quality)
+    content.add_child(quality_option)
+
+    var shadow_toggle := CheckButton.new()
+    shadow_toggle.text = "Sombras dinâmicas"
+    shadow_toggle.button_pressed = shadows_enabled
+    shadow_toggle.toggled.connect(_set_shadows_enabled)
+    content.add_child(shadow_toggle)
 
     var joystick_toggle := CheckButton.new()
     joystick_toggle.text = "Mostrar joystick virtual"
@@ -1078,6 +1111,10 @@ func _update_hud() -> void:
         weapon_label.text = "EQUIPAMENTO %d/10: %s" % [weapon_index + 1, weapon_names[weapon_index]]
 
 func _process(delta: float) -> void:
+    if is_instance_valid(fps_label):
+        fps_label.visible = show_fps
+        if show_fps:
+            fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
     input_mode_check_timer -= delta
     if input_mode_check_timer <= 0.0:
         _update_input_mode()
@@ -1153,6 +1190,24 @@ func _physics_process(delta: float) -> void:
         rpc("_receive_remote_state", multiplayer.get_unique_id(), player.global_position, player.rotation.y)
         network_send_timer = 0.05
 
+
+func _set_graphics_quality(index: int) -> void:
+    graphics_quality = clampi(index, 0, 2)
+    var viewport := get_viewport()
+    if graphics_quality == 0:
+        viewport.msaa_3d = Viewport.MSAA_DISABLED
+        camera.far = 120.0
+    elif graphics_quality == 1:
+        viewport.msaa_3d = Viewport.MSAA_2X
+        camera.far = 220.0
+    else:
+        viewport.msaa_3d = Viewport.MSAA_4X
+        camera.far = 320.0
+
+func _set_shadows_enabled(enabled: bool) -> void:
+    shadows_enabled = enabled
+    if is_instance_valid(sun_light):
+        sun_light.shadow_enabled = enabled
 
 func _toggle_camera() -> void:
     camera_zoomed_out = not camera_zoomed_out
