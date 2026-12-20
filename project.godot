@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Fortnite 1 - Projeto Original"
+config/name="Fortnite-1 - Projeto Original"
 run/main_scene="res://Main.tscn"
 
 [display]
