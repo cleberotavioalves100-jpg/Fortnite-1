@@ -43,6 +43,9 @@ var network_send_timer := 0.0
 var remote_players: Dictionary = {}
 var network_label: Label
 var ip_input: LineEdit
+var joystick_control: Control
+var mobile_controls_layer: Control
+var controls_settings_popup: PopupPanel
 var hud_update_timer := 0.0
 var mobile_input := {"forward": false, "back": false, "left": false, "right": false, "sprint": false}
 var touch_look_sensitivity := 0.0035
@@ -60,6 +63,7 @@ func _ready() -> void:
     _create_hud()
     _create_mobile_controls()
     _create_multiplayer_controls()
+    _create_controls_settings()
     _create_build_preview()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -687,6 +691,7 @@ func _create_mobile_controls() -> void:
         return
     var layer := Control.new()
     layer.name = "MobileControls"
+    mobile_controls_layer = layer
     layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.mouse_filter = Control.MOUSE_FILTER_PASS
     hud.add_child(layer)
@@ -698,11 +703,11 @@ func _create_mobile_controls() -> void:
     left_pad.size = Vector2(190, 226)
     layer.add_child(left_pad)
 
-    var joystick = JoystickScript.new()
-    joystick.position = Vector2(0, 0)
-    joystick.size = Vector2(180, 180)
-    joystick.value_changed.connect(func(value: Vector2): joystick_input = value)
-    left_pad.add_child(joystick)
+    joystick_control = JoystickScript.new()
+    joystick_control.position = Vector2(0, 0)
+    joystick_control.size = Vector2(180, 180)
+    joystick_control.value_changed.connect(func(value: Vector2): joystick_input = value)
+    left_pad.add_child(joystick_control)
 
     var sprint := _mobile_button(left_pad, "CORRER", Vector2(35, 184), Vector2(110, 38))
     sprint.button_down.connect(func(): mobile_input["sprint"] = true)
@@ -731,6 +736,58 @@ func _create_mobile_controls() -> void:
     _mobile_button(right_pad, "RAMPA", Vector2(8, 166), Vector2(96, 30), func(): _select_piece(2))
     _mobile_button(right_pad, "ARMA −", Vector2(8, 204), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
     _mobile_button(right_pad, "ARMA +", Vector2(112, 204), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
+
+
+func _create_controls_settings() -> void:
+    var settings_button := Button.new()
+    settings_button.text = "⚙ CONTROLES"
+    settings_button.anchor_left = 1.0
+    settings_button.anchor_right = 1.0
+    settings_button.offset_left = -142
+    settings_button.offset_right = -14
+    settings_button.offset_top = 174
+    settings_button.offset_bottom = 212
+    settings_button.add_theme_font_size_override("font_size", 13)
+    hud.add_child(settings_button)
+
+    controls_settings_popup = PopupPanel.new()
+    controls_settings_popup.size = Vector2i(280, 170)
+    var content := VBoxContainer.new()
+    content.add_theme_constant_override("separation", 10)
+    content.add_theme_constant_override("margin_left", 14)
+    content.add_theme_constant_override("margin_right", 14)
+    content.add_theme_constant_override("margin_top", 12)
+    content.add_theme_constant_override("margin_bottom", 12)
+    controls_settings_popup.add_child(content)
+    var title := _hud_text("CONFIGURAÇÃO DOS CONTROLES", 14, Color(0.48, 0.86, 1.0))
+    content.add_child(title)
+
+    var joystick_toggle := CheckButton.new()
+    joystick_toggle.text = "Mostrar joystick virtual"
+    joystick_toggle.button_pressed = true
+    joystick_toggle.toggled.connect(func(enabled: bool):
+        if is_instance_valid(joystick_control):
+            joystick_control.visible = enabled
+        if not enabled:
+            joystick_input = Vector2.ZERO
+    )
+    content.add_child(joystick_toggle)
+
+    var wasd_toggle := CheckButton.new()
+    wasd_toggle.text = "Mostrar dica WASD na tela"
+    wasd_toggle.button_pressed = true
+    wasd_toggle.toggled.connect(func(enabled: bool):
+        if is_instance_valid(info_label):
+            info_label.visible = enabled
+    )
+    content.add_child(wasd_toggle)
+
+    var close_button := Button.new()
+    close_button.text = "FECHAR"
+    close_button.pressed.connect(func(): controls_settings_popup.hide())
+    content.add_child(close_button)
+    add_child(controls_settings_popup)
+    settings_button.pressed.connect(func(): controls_settings_popup.popup_centered())
 
 
 func _create_loot_spawns() -> void:
