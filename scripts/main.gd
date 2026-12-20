@@ -417,6 +417,10 @@ func _select_weapon(index: int) -> void:
     _update_hud()
 
 func _fire_gadget() -> void:
+    if ammo_count <= 0:
+        info_label.text = "SEM MUNIÇÃO! Procure caixas de loot."
+        return
+    ammo_count -= 1
     var origin := camera.global_position
     var direction := -camera.global_transform.basis.z
     var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 65.0)
@@ -893,7 +897,7 @@ func _place_build_piece() -> void:
 
 func _update_hud() -> void:
     if is_instance_valid(status_label):
-        status_label.text = "VIDA  %d/100     ESCUDO  %d/100\nMADEIRA  %d     TEMPO  %02d:%02d" % [health, shield, wood, int(match_time) / 60, int(match_time) % 60]
+        status_label.text = "VIDA  %d/100     ESCUDO  %d/100\nMADEIRA  %d     MUNIÇÃO  %d\nKITS  %d     TEMPO  %02d:%02d" % [health, shield, wood, ammo_count, medkit_count, int(match_time) / 60, int(match_time) % 60]
     if is_instance_valid(build_label):
         build_label.text = "CONSTRUÇÃO: %s   |   10 MADEIRA" % piece_names[selected_piece]
     if is_instance_valid(weapon_label):
