@@ -252,6 +252,7 @@ func _add_building(pos: Vector3, size: Vector3, color: Color) -> void:
 func _add_tree(pos: Vector3) -> void:
     var tree := Node3D.new()
     tree.position = pos
+    tree.add_to_group("performance_decoration")
     var trunk := MeshInstance3D.new()
     var trunk_mesh := CylinderMesh.new()
     trunk_mesh.top_radius = 0.22
@@ -312,6 +313,7 @@ func _create_grass_multimesh(tuft_count: int) -> void:
 func _add_critter(pos: Vector3, rabbit: bool) -> void:
     var animal := Node3D.new()
     animal.position = pos
+    animal.add_to_group("performance_decoration")
     var fur := StandardMaterial3D.new()
     fur.albedo_color = Color(0.72, 0.62, 0.43) if rabbit else Color(0.45, 0.34, 0.22)
     var body := MeshInstance3D.new()
@@ -530,6 +532,7 @@ func _add_rock(pos: Vector3) -> void:
     mesh.height = randf_range(0.7, 1.5)
     rock.mesh = mesh
     rock.position = pos + Vector3(0, mesh.height * 0.35, 0)
+    rock.add_to_group("performance_decoration")
     rock.scale = Vector3(randf_range(0.8, 1.5), 0.8, randf_range(0.8, 1.5))
     var material := StandardMaterial3D.new()
     material.albedo_color = Color(0.38, 0.40, 0.38)
@@ -884,17 +887,6 @@ func _update_input_mode(force: bool = false) -> void:
                 info_label.text = "TOQUE • joystick mover • arraste para olhar • botões para ações"
 
 func _create_controls_settings() -> void:
-    var settings_button := Button.new()
-    settings_button.text = "⚙ CONFIG"
-    settings_button.anchor_left = 1.0
-    settings_button.anchor_right = 1.0
-    settings_button.offset_left = -142
-    settings_button.offset_right = -14
-    settings_button.offset_top = 174
-    settings_button.offset_bottom = 212
-    settings_button.add_theme_font_size_override("font_size", 13)
-    hud.add_child(settings_button)
-
     controls_settings_popup = PopupPanel.new()
     controls_settings_popup.size = Vector2i(390, 470)
     var content := VBoxContainer.new()
@@ -920,9 +912,10 @@ func _create_controls_settings() -> void:
     var quality_label := _hud_text("QUALIDADE GRÁFICA", 12, Color(0.7, 0.9, 1.0))
     content.add_child(quality_label)
     var quality_option := OptionButton.new()
-    quality_option.add_item("Compatível / Econômico", 0)
-    quality_option.add_item("Equilibrado", 1)
-    quality_option.add_item("Alto", 2)
+    quality_option.add_item("Desempenho (mais FPS)", 0)
+    quality_option.add_item("Econômica", 1)
+    quality_option.add_item("Equilibrada", 2)
+    quality_option.add_item("Alta", 3)
     quality_option.select(graphics_quality)
     quality_option.item_selected.connect(_set_graphics_quality)
     content.add_child(quality_option)
@@ -1291,17 +1284,28 @@ func _physics_process(delta: float) -> void:
 
 
 func _set_graphics_quality(index: int) -> void:
-    graphics_quality = clampi(index, 0, 2)
+    graphics_quality = clampi(index, 0, 3)
     var viewport := get_viewport()
     if graphics_quality == 0:
         viewport.msaa_3d = Viewport.MSAA_DISABLED
-        camera.far = 120.0
+        camera.far = 85.0
     elif graphics_quality == 1:
+        viewport.msaa_3d = Viewport.MSAA_DISABLED
+        camera.far = 145.0
+    elif graphics_quality == 2:
         viewport.msaa_3d = Viewport.MSAA_2X
-        camera.far = 220.0
+        camera.far = 230.0
     else:
         viewport.msaa_3d = Viewport.MSAA_4X
         camera.far = 320.0
+    var performance_mode := graphics_quality == 0
+    var grass := get_node_or_null("GrassMultiMesh")
+    if is_instance_valid(grass):
+        grass.visible = not performance_mode
+    for decoration in get_tree().get_nodes_in_group("performance_decoration"):
+        if is_instance_valid(decoration):
+            decoration.visible = not performance_mode
+    _set_shadows_enabled(shadows_enabled and not performance_mode)
 
 func _set_shadows_enabled(enabled: bool) -> void:
     shadows_enabled = enabled
