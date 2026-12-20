@@ -321,7 +321,7 @@ func _make_limb(parent: Node3D, pos: Vector3, radius: float, height: float, colo
     capsule.radius = radius
     capsule.height = height
     mesh_instance.mesh = capsule
-    mesh_instance.position.y = -height * 0.35
+    mesh_instance.position.y = -height * 0.05
     var mat := StandardMaterial3D.new()
     mat.albedo_color = color
     mesh_instance.material_override = mat
@@ -409,8 +409,8 @@ func _create_player() -> void:
     body_material.albedo_color = Color(0.12, 0.39, 0.92)
     body.material_override = body_material
     player.add_child(body)
-    leg_left = _make_limb(player, Vector3(-0.19, -0.58, 0), 0.16, 0.78, Color(0.08, 0.16, 0.30))
-    leg_right = _make_limb(player, Vector3(0.19, -0.58, 0), 0.16, 0.78, Color(0.08, 0.16, 0.30))
+    leg_left = _make_limb(player, Vector3(-0.19, -0.42, 0), 0.16, 0.78, Color(0.08, 0.16, 0.30))
+    leg_right = _make_limb(player, Vector3(0.19, -0.42, 0), 0.16, 0.78, Color(0.08, 0.16, 0.30))
     arm_left = _make_limb(player, Vector3(-0.48, 0.10, 0), 0.13, 0.78, Color(0.12, 0.39, 0.92))
     arm_right = _make_limb(player, Vector3(0.48, 0.10, 0), 0.13, 0.78, Color(0.12, 0.39, 0.92))
 
