@@ -44,6 +44,8 @@ var remote_players: Dictionary = {}
 var network_label: Label
 var ip_input: LineEdit
 var joystick_control: Control
+var input_mode := "PC"
+var input_mode_check_timer := 0.0
 var mobile_controls_layer: Control
 var controls_settings_popup: PopupPanel
 var hud_update_timer := 0.0
@@ -64,6 +66,7 @@ func _ready() -> void:
     _create_mobile_controls()
     _create_multiplayer_controls()
     _create_controls_settings()
+    _update_input_mode(true)
     _create_build_preview()
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -687,7 +690,7 @@ func _mobile_button(parent: Control, label_text: String, pos: Vector2, size: Vec
     return button
 
 func _create_mobile_controls() -> void:
-    if not DisplayServer.is_touchscreen_available():
+    if OS.get_name() != "Android" and OS.get_name() != "iOS":
         return
     var layer := Control.new()
     layer.name = "MobileControls"
@@ -731,12 +734,87 @@ func _create_mobile_controls() -> void:
             player.velocity.y = JUMP_VELOCITY
     )
     _mobile_button(right_pad, "CONSTRUIR", Vector2(8, 92), Vector2(96, 72), _place_build_piece)
-    _mobile_button(right_pad, "PAREDE", Vector2(8, 12), Vector2(96, 34), func(): _select_piece(0))
-    _mobile_button(right_pad, "PISO", Vector2(8, 50), Vector2(96, 34), func(): _select_piece(1))
-    _mobile_button(right_pad, "RAMPA", Vector2(8, 166), Vector2(96, 30), func(): _select_piece(2))
+    _mobile_build_button(right_pad, "PAREDE", Vector2(8, 12), 0)
+    _mobile_build_button(right_pad, "PISO", Vector2(8, 58), 1)
+    _mobile_build_button(right_pad, "RAMPA", Vector2(8, 104), 2)
     _mobile_button(right_pad, "ARMA −", Vector2(8, 204), Vector2(92, 34), func(): _select_weapon(weapon_index - 1))
     _mobile_button(right_pad, "ARMA +", Vector2(112, 204), Vector2(92, 34), func(): _select_weapon(weapon_index + 1))
 
+
+func _mobile_build_button(parent: Control, label_text: String, pos: Vector2, piece_index: int) -> void:
+    var button := Button.new()
+    button.position = pos
+    button.size = Vector2(96, 42)
+    button.text = label_text
+    button.add_theme_font_size_override("font_size", 12)
+    button.pressed.connect(func(): _select_piece(piece_index))
+    parent.add_child(button)
+    var preview_container := SubViewportContainer.new()
+    preview_container.position = Vector2(2, 2)
+    preview_container.size = Vector2(35, 35)
+    preview_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    button.add_child(preview_container)
+    var viewport := SubViewport.new()
+    viewport.size = Vector2i(96, 96)
+    viewport.transparent_bg = true
+    viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+    preview_container.add_child(viewport)
+    var model_root := Node3D.new()
+    viewport.add_child(model_root)
+    var piece_mesh := MeshInstance3D.new()
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.62, 0.39, 0.18)
+    piece_mesh.material_override = material
+    match piece_index:
+        0:
+            var wall := BoxMesh.new()
+            wall.size = Vector3(2.0, 2.0, 0.18)
+            piece_mesh.mesh = wall
+        1:
+            var floor_mesh := BoxMesh.new()
+            floor_mesh.size = Vector3(2.0, 0.18, 2.0)
+            piece_mesh.mesh = floor_mesh
+        2:
+            var ramp := PrismMesh.new()
+            ramp.size = Vector3(2.0, 1.2, 2.0)
+            piece_mesh.mesh = ramp
+            piece_mesh.rotation.x = deg_to_rad(-25.0)
+    model_root.add_child(piece_mesh)
+    var camera_3d := Camera3D.new()
+    camera_3d.position = Vector3(3.0, 2.4, 4.0)
+    camera_3d.look_at(Vector3.ZERO)
+    camera_3d.current = true
+    model_root.add_child(camera_3d)
+    var light := DirectionalLight3D.new()
+    light.rotation_degrees = Vector3(-35, -35, 0)
+    light.light_energy = 1.4
+    model_root.add_child(light)
+
+func _update_input_mode(force: bool = false) -> void:
+    var next_mode := "PC"
+    var connected_pads := Input.get_connected_joypads()
+    if not connected_pads.is_empty():
+        next_mode = "CONTROLE"
+    elif OS.get_name() == "Android" or OS.get_name() == "iOS":
+        next_mode = "CELULAR"
+    if not force and next_mode == input_mode:
+        return
+    input_mode = next_mode
+    if is_instance_valid(mobile_controls_layer):
+        mobile_controls_layer.visible = input_mode == "CELULAR"
+    if is_instance_valid(joystick_control):
+        joystick_control.visible = input_mode == "CELULAR"
+    if input_mode != "CELULAR":
+        joystick_input = Vector2.ZERO
+        mobile_input["sprint"] = false
+    if is_instance_valid(info_label):
+        match input_mode:
+            "PC":
+                info_label.text = "WASD mover • SHIFT correr • ESPAÇO pular • Z/X/C construir"
+            "CONTROLE":
+                info_label.text = "CONTROLE • analógico mover • direito olhar • A pular • X usar"
+            _:
+                info_label.text = "TOQUE • joystick mover • arraste para olhar • botões para ações"
 
 func _create_controls_settings() -> void:
     var settings_button := Button.new()
@@ -751,7 +829,7 @@ func _create_controls_settings() -> void:
     hud.add_child(settings_button)
 
     controls_settings_popup = PopupPanel.new()
-    controls_settings_popup.size = Vector2i(280, 170)
+    controls_settings_popup.size = Vector2i(360, 330)
     var content := VBoxContainer.new()
     content.add_theme_constant_override("separation", 10)
     content.add_theme_constant_override("margin_left", 14)
@@ -761,10 +839,15 @@ func _create_controls_settings() -> void:
     controls_settings_popup.add_child(content)
     var title := _hud_text("CONFIGURAÇÃO DOS CONTROLES", 14, Color(0.48, 0.86, 1.0))
     content.add_child(title)
+    var mode_label := _hud_text("Modo detectado: " + input_mode, 13, Color(0.7, 0.9, 1.0))
+    content.add_child(mode_label)
+    var commands := _hud_text("PC: WASD mover | Shift correr | Espaço pular\nZ parede | X piso | C rampa | clique usar\n\nControle: analógico esquerdo mover | direito olhar\nA pular | X usar | B construir | LB/RB equipamento\n\nCelular: joystick mover | arraste olhar\nBotões na tela: pular, usar e construções", 12)
+    content.add_child(commands)
 
     var joystick_toggle := CheckButton.new()
     joystick_toggle.text = "Mostrar joystick virtual"
     joystick_toggle.button_pressed = true
+    joystick_toggle.visible = input_mode == "CELULAR"
     joystick_toggle.toggled.connect(func(enabled: bool):
         if is_instance_valid(joystick_control):
             joystick_control.visible = enabled
@@ -776,6 +859,7 @@ func _create_controls_settings() -> void:
     var wasd_toggle := CheckButton.new()
     wasd_toggle.text = "Mostrar dica WASD na tela"
     wasd_toggle.button_pressed = true
+    wasd_toggle.visible = input_mode == "PC"
     wasd_toggle.toggled.connect(func(enabled: bool):
         if is_instance_valid(info_label):
             info_label.visible = enabled
@@ -787,7 +871,10 @@ func _create_controls_settings() -> void:
     close_button.pressed.connect(func(): controls_settings_popup.hide())
     content.add_child(close_button)
     add_child(controls_settings_popup)
-    settings_button.pressed.connect(func(): controls_settings_popup.popup_centered())
+    settings_button.pressed.connect(func():
+        mode_label.text = "Modo detectado: " + input_mode
+        controls_settings_popup.popup_centered()
+    )
 
 
 func _create_loot_spawns() -> void:
@@ -890,6 +977,25 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_SPACE:
                 if player.is_on_floor():
                     player.velocity.y = JUMP_VELOCITY
+    elif event is InputEventJoypadButton and event.pressed:
+        match event.button_index:
+            JOY_BUTTON_A:
+                if player.is_on_floor():
+                    player.velocity.y = JUMP_VELOCITY
+            JOY_BUTTON_X:
+                _fire_gadget()
+            JOY_BUTTON_B:
+                _place_build_piece()
+            JOY_BUTTON_LEFT_SHOULDER:
+                _select_weapon(weapon_index - 1)
+            JOY_BUTTON_RIGHT_SHOULDER:
+                _select_weapon(weapon_index + 1)
+            JOY_BUTTON_DPAD_LEFT:
+                _select_piece(0)
+            JOY_BUTTON_DPAD_UP:
+                _select_piece(1)
+            JOY_BUTTON_DPAD_RIGHT:
+                _select_piece(2)
     elif event is InputEventMouseButton and event.pressed:
         if event.button_index == MOUSE_BUTTON_LEFT:
             if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -972,6 +1078,10 @@ func _update_hud() -> void:
         weapon_label.text = "EQUIPAMENTO %d/10: %s" % [weapon_index + 1, weapon_names[weapon_index]]
 
 func _process(delta: float) -> void:
+    input_mode_check_timer -= delta
+    if input_mode_check_timer <= 0.0:
+        _update_input_mode()
+        input_mode_check_timer = 0.5
     match_time += delta
     if is_instance_valid(preview) and is_instance_valid(player):
         preview.global_transform = _get_build_transform()
@@ -985,6 +1095,11 @@ func _physics_process(delta: float) -> void:
         return
 
     var input_vector := joystick_input
+    var pads := Input.get_connected_joypads()
+    if not pads.is_empty() and input_mode == "CONTROLE":
+        var pad_id: int = pads[0]
+        input_vector.x = Input.get_joy_axis(pad_id, JOY_AXIS_LEFT_X)
+        input_vector.y = Input.get_joy_axis(pad_id, JOY_AXIS_LEFT_Y)
     if Input.is_key_pressed(KEY_A):
         input_vector.x -= 1.0
     if Input.is_key_pressed(KEY_D):
@@ -995,10 +1110,19 @@ func _physics_process(delta: float) -> void:
         input_vector.y += 1.0
     input_vector = input_vector.limit_length()
 
+    if not pads.is_empty() and input_mode == "CONTROLE":
+        var pad_id: int = pads[0]
+        var look_x := Input.get_joy_axis(pad_id, JOY_AXIS_RIGHT_X)
+        var look_y := Input.get_joy_axis(pad_id, JOY_AXIS_RIGHT_Y)
+        if absf(look_x) > 0.12 or absf(look_y) > 0.12:
+            player.rotate_y(-look_x * delta * 2.8)
+            look_pitch = clampf(look_pitch - look_y * delta * 2.2, -0.75, 0.42)
+            camera_pivot.rotation.x = look_pitch
+
     var forward := -player.global_transform.basis.z
     var right := player.global_transform.basis.x
     var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-    var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) or mobile_input["sprint"] else WALK_SPEED
+    var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) or mobile_input["sprint"] or (not pads.is_empty() and Input.is_joy_button_pressed(pads[0], JOY_BUTTON_LEFT_STICK)) else WALK_SPEED
     player.velocity.x = move_direction.x * speed
     player.velocity.z = move_direction.z * speed
 
