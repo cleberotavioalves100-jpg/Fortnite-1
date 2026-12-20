@@ -1,0 +1,63 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**.gd'
+      - '**.tscn'
+      - '**.tres'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/build-windows.yml'
+
+jobs:
+  export-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Baixar Godot 4.3
+        run: |
+          curl -L --fail -o godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
+
+      - name: Instalar modelos de exportação
+        run: |
+          curl -L --fail -o templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -q templates.tpz -d templates_unpacked
+          cp templates_unpacked/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+      - name: Verificar e exportar EXE Windows
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit --verbose 2>&1 | tee godot-import.log
+          ./Godot_v4.3-stable_linux.x86_64 --headless --path . --export-release "Windows Desktop" "build/Fortnite-1.exe" --verbose 2>&1 | tee godot-export.log
+          test -s "build/Fortnite-1.exe"
+          cd build
+          zip -q "Fortnite-1-Windows-x86_64.zip" "Fortnite-1.exe" "Fortnite-1.pck"
+
+      - name: Guardar logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fortnite-1-Windows-diagnostico
+          path: |
+            godot-import.log
+            godot-export.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publicar pacote Windows
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fortnite-1-Windows-x86_64
+          path: build/Fortnite-1-Windows-x86_64.zip
+          if-no-files-found: error
+          retention-days: 14
