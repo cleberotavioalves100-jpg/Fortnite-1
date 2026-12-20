@@ -27,6 +27,15 @@ var wood := 500
 var mouse_sensitivity := 0.0024
 var look_pitch := -0.18
 var match_time := 0.0
+var weapon_index := 0
+var weapon_names := ["Pulso", "Rajada de Luz", "Lança-Tinta", "Arco de Energia", "Plasma", "Raio Gelado", "Eco Sônico", "Bolhas", "Estrela Veloz", "Canhão de Brinquedo"]
+var weapon_model: MeshInstance3D
+var weapon_label: Label
+var leg_left: Node3D
+var leg_right: Node3D
+var arm_left: Node3D
+var arm_right: Node3D
+var walk_phase := 0.0
 
 func _ready() -> void:
     randomize()
@@ -103,6 +112,14 @@ func _create_map() -> void:
     for i in range(24):
         var rock_position := Vector3(randf_range(-95.0, 95.0), 0.0, randf_range(-95.0, 95.0))
         _add_rock(rock_position)
+    for i in range(260):
+        var grass_pos := Vector3(randf_range(-112.0, 112.0), 0.0, randf_range(-112.0, 112.0))
+        if absf(grass_pos.x) > 7.0:
+            _add_grass_tuft(grass_pos)
+    for i in range(24):
+        _add_critter(Vector3(randf_range(-85.0, 85.0), 0.0, randf_range(-85.0, 85.0)), i % 2 == 0)
+    for i in range(7):
+        _add_npc(Vector3(randf_range(-34.0, 34.0), 0.0, randf_range(-35.0, 35.0)))
 
 func _add_box_prop(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
     var root: Node3D
@@ -185,6 +202,178 @@ func _add_tree(pos: Vector3) -> void:
     tree.add_child(crown)
     add_child(tree)
 
+func _add_grass_tuft(pos: Vector3) -> void:
+    var tuft := Node3D.new()
+    tuft.position = pos
+    for n in range(3):
+        var blade := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.07, randf_range(0.25, 0.48), 0.035)
+        blade.mesh = mesh
+        blade.position = Vector3(randf_range(-0.12, 0.12), mesh.size.y * 0.5, randf_range(-0.12, 0.12))
+        blade.rotation.z = randf_range(-0.35, 0.35)
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = Color(0.15, randf_range(0.4, 0.62), 0.12)
+        blade.material_override = mat
+        tuft.add_child(blade)
+    add_child(tuft)
+
+func _add_critter(pos: Vector3, rabbit: bool) -> void:
+    var animal := Node3D.new()
+    animal.position = pos
+    var fur := StandardMaterial3D.new()
+    fur.albedo_color = Color(0.72, 0.62, 0.43) if rabbit else Color(0.45, 0.34, 0.22)
+    var body := MeshInstance3D.new()
+    var body_mesh := SphereMesh.new()
+    body_mesh.radius = 0.42 if rabbit else 0.55
+    body_mesh.height = 0.75 if rabbit else 0.85
+    body.mesh = body_mesh
+    body.position.y = 0.48
+    body.scale = Vector3(1.35, 0.8, 0.85)
+    body.material_override = fur
+    animal.add_child(body)
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.25
+    head_mesh.height = 0.42
+    head.mesh = head_mesh
+    head.position = Vector3(0, 0.58, -0.42)
+    head.material_override = fur
+    animal.add_child(head)
+    if rabbit:
+        for side in [-1.0, 1.0]:
+            var ear := MeshInstance3D.new()
+            var ear_mesh := CapsuleMesh.new()
+            ear_mesh.radius = 0.07
+            ear_mesh.height = 0.62
+            ear.mesh = ear_mesh
+            ear.position = Vector3(side * 0.12, 1.0, -0.46)
+            ear.material_override = fur
+            animal.add_child(ear)
+    for side in [-1.0, 1.0]:
+        for depth in [-1.0, 1.0]:
+            var leg := MeshInstance3D.new()
+            var leg_mesh := CapsuleMesh.new()
+            leg_mesh.radius = 0.075
+            leg_mesh.height = 0.38
+            leg.mesh = leg_mesh
+            leg.position = Vector3(side * 0.22, 0.2, depth * 0.22)
+            leg.material_override = fur
+            animal.add_child(leg)
+    add_child(animal)
+
+func _add_npc(pos: Vector3) -> void:
+    var npc := StaticBody3D.new()
+    npc.name = "Bot"
+    npc.position = pos + Vector3(0, 0.9, 0)
+    npc.set_meta("hp", 3)
+    var outfit := StandardMaterial3D.new()
+    outfit.albedo_color = Color(0.92, 0.48, 0.12)
+    var body := MeshInstance3D.new()
+    var body_mesh := CapsuleMesh.new()
+    body_mesh.radius = 0.36
+    body_mesh.height = 1.15
+    body.mesh = body_mesh
+    body.material_override = outfit
+    npc.add_child(body)
+    var skin := StandardMaterial3D.new()
+    skin.albedo_color = Color(0.82, 0.65, 0.49)
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.25
+    head.mesh = head_mesh
+    head.position.y = 0.82
+    head.material_override = skin
+    npc.add_child(head)
+    for side in [-1.0, 1.0]:
+        var arm := MeshInstance3D.new()
+        var arm_mesh := CapsuleMesh.new()
+        arm_mesh.radius = 0.10
+        arm_mesh.height = 0.72
+        arm.mesh = arm_mesh
+        arm.position = Vector3(side * 0.43, 0.02, 0)
+        arm.rotation.z = side * -0.2
+        arm.material_override = outfit
+        npc.add_child(arm)
+        var leg := MeshInstance3D.new()
+        var leg_mesh := CapsuleMesh.new()
+        leg_mesh.radius = 0.13
+        leg_mesh.height = 0.72
+        leg.mesh = leg_mesh
+        leg.position = Vector3(side * 0.18, -0.65, 0)
+        var pants := StandardMaterial3D.new()
+        pants.albedo_color = Color(0.12, 0.2, 0.34)
+        leg.material_override = pants
+        npc.add_child(leg)
+    var collision := CollisionShape3D.new()
+    var shape := CapsuleShape3D.new()
+    shape.radius = 0.38
+    shape.height = 1.8
+    collision.shape = shape
+    npc.add_child(collision)
+    add_child(npc)
+
+func _make_limb(parent: Node3D, pos: Vector3, radius: float, height: float, color: Color) -> Node3D:
+    var pivot := Node3D.new()
+    pivot.position = pos
+    var mesh_instance := MeshInstance3D.new()
+    var capsule := CapsuleMesh.new()
+    capsule.radius = radius
+    capsule.height = height
+    mesh_instance.mesh = capsule
+    mesh_instance.position.y = -height * 0.35
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = color
+    mesh_instance.material_override = mat
+    pivot.add_child(mesh_instance)
+    parent.add_child(pivot)
+    return pivot
+
+func _create_weapon_model() -> void:
+    weapon_model = MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(0.18, 0.16, 0.72)
+    weapon_model.mesh = mesh
+    weapon_model.position = Vector3(0.42, -0.28, -0.72)
+    camera.add_child(weapon_model)
+    _select_weapon(0)
+
+func _select_weapon(index: int) -> void:
+    weapon_index = wrapi(index, 0, weapon_names.size())
+    var colors := [Color(0.2,0.8,1.0), Color(0.9,0.4,0.2), Color(0.3,0.9,0.4), Color(0.7,0.4,1.0), Color(1.0,0.7,0.2), Color(0.4,0.9,1.0), Color(0.9,0.3,0.7), Color(0.3,0.8,0.9), Color(1.0,0.9,0.3), Color(0.8,0.8,0.8)]
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = colors[weapon_index]
+    mat.metallic = 0.3
+    weapon_model.material_override = mat
+    _update_hud()
+
+func _fire_gadget() -> void:
+    var origin := camera.global_position
+    var direction := -camera.global_transform.basis.z
+    var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 65.0)
+    query.exclude = [player.get_rid()]
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    if not hit.is_empty():
+        var target: Object = hit.get("collider")
+        if target is Node and target.has_meta("hp"):
+            var hp := int(target.get_meta("hp")) - 1
+            target.set_meta("hp", hp)
+            if hp <= 0:
+                target.queue_free()
+    var flash := MeshInstance3D.new()
+    var orb := SphereMesh.new()
+    orb.radius = 0.1
+    orb.height = 0.2
+    flash.mesh = orb
+    var glow := StandardMaterial3D.new()
+    glow.albedo_color = Color(0.25, 0.85, 1.0)
+    glow.emission_enabled = true
+    glow.emission = Color(0.15, 0.65, 1.0)
+    flash.material_override = glow
+    flash.global_position = origin + direction * 1.2
+    add_child(flash)
+    get_tree().create_timer(0.09).timeout.connect(flash.queue_free)
+
 func _add_rock(pos: Vector3) -> void:
     var rock := MeshInstance3D.new()
     var mesh := SphereMesh.new()
@@ -212,14 +401,18 @@ func _create_player() -> void:
 
     var body := MeshInstance3D.new()
     var body_mesh := CapsuleMesh.new()
-    body_mesh.height = 1.8
-    body_mesh.radius = 0.42
+    body_mesh.height = 1.0
+    body_mesh.radius = 0.38
     body.mesh = body_mesh
+    body.position.y = 0.05
     var body_material := StandardMaterial3D.new()
     body_material.albedo_color = Color(0.12, 0.39, 0.92)
-    body_material.roughness = 0.65
     body.material_override = body_material
     player.add_child(body)
+    leg_left = _make_limb(player, Vector3(-0.19, -0.58, 0), 0.16, 0.78, Color(0.08, 0.16, 0.30))
+    leg_right = _make_limb(player, Vector3(0.19, -0.58, 0), 0.16, 0.78, Color(0.08, 0.16, 0.30))
+    arm_left = _make_limb(player, Vector3(-0.48, 0.10, 0), 0.13, 0.78, Color(0.12, 0.39, 0.92))
+    arm_right = _make_limb(player, Vector3(0.48, 0.10, 0), 0.13, 0.78, Color(0.12, 0.39, 0.92))
 
     var head := MeshInstance3D.new()
     var head_mesh := SphereMesh.new()
@@ -241,6 +434,7 @@ func _create_player() -> void:
     camera_pivot.add_child(camera)
     camera.current = true
     add_child(player)
+    _create_weapon_model()
 
 func _create_hud() -> void:
     hud = CanvasLayer.new()
@@ -319,11 +513,15 @@ func _unhandled_input(event: InputEvent) -> void:
         match event.keycode:
             KEY_ESCAPE:
                 Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-            KEY_1:
+            KEY_Q:
+                _select_weapon(weapon_index - 1)
+            KEY_E:
+                _select_weapon(weapon_index + 1)
+            KEY_Z:
                 _select_piece(0)
-            KEY_2:
+            KEY_X:
                 _select_piece(1)
-            KEY_3:
+            KEY_C:
                 _select_piece(2)
             KEY_SPACE:
                 if player.is_on_floor():
@@ -333,7 +531,9 @@ func _unhandled_input(event: InputEvent) -> void:
             if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
                 Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
             else:
-                _place_build_piece()
+                _fire_gadget()
+        elif event.button_index == MOUSE_BUTTON_RIGHT:
+            _place_build_piece()
 
 func _select_piece(index: int) -> void:
     selected_piece = clampi(index, 0, piece_names.size() - 1)
@@ -404,6 +604,8 @@ func _update_hud() -> void:
         status_label.text = "VIDA  %d/100     ESCUDO  %d/100\nMADEIRA  %d     TEMPO  %02d:%02d" % [health, shield, wood, int(match_time) / 60, int(match_time) % 60]
     if is_instance_valid(build_label):
         build_label.text = "CONSTRUÇÃO: %s   |   10 MADEIRA" % piece_names[selected_piece]
+    if is_instance_valid(weapon_label):
+        weapon_label.text = "EQUIPAMENTO %d/10: %s" % [weapon_index + 1, weapon_names[weapon_index]]
 
 func _process(delta: float) -> void:
     match_time += delta
