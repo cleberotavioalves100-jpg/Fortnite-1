@@ -36,6 +36,7 @@ var leg_right: Node3D
 var arm_left: Node3D
 var arm_right: Node3D
 var walk_phase := 0.0
+var hud_update_timer := 0.0
 
 func _ready() -> void:
     randomize()
@@ -112,10 +113,7 @@ func _create_map() -> void:
     for i in range(24):
         var rock_position := Vector3(randf_range(-95.0, 95.0), 0.0, randf_range(-95.0, 95.0))
         _add_rock(rock_position)
-    for i in range(260):
-        var grass_pos := Vector3(randf_range(-112.0, 112.0), 0.0, randf_range(-112.0, 112.0))
-        if absf(grass_pos.x) > 7.0:
-            _add_grass_tuft(grass_pos)
+    _create_grass_multimesh(260)
     for i in range(24):
         _add_critter(Vector3(randf_range(-85.0, 85.0), 0.0, randf_range(-85.0, 85.0)), i % 2 == 0)
     for i in range(7):
@@ -202,21 +200,38 @@ func _add_tree(pos: Vector3) -> void:
     tree.add_child(crown)
     add_child(tree)
 
-func _add_grass_tuft(pos: Vector3) -> void:
-    var tuft := Node3D.new()
-    tuft.position = pos
-    for n in range(3):
-        var blade := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(0.07, randf_range(0.25, 0.48), 0.035)
-        blade.mesh = mesh
-        blade.position = Vector3(randf_range(-0.12, 0.12), mesh.size.y * 0.5, randf_range(-0.12, 0.12))
-        blade.rotation.z = randf_range(-0.35, 0.35)
-        var mat := StandardMaterial3D.new()
-        mat.albedo_color = Color(0.15, randf_range(0.4, 0.62), 0.12)
-        blade.material_override = mat
-        tuft.add_child(blade)
-    add_child(tuft)
+func _create_grass_multimesh(tuft_count: int) -> void:
+    # Centenas de lâminas em poucas chamadas de desenho.
+    var blade_mesh := BoxMesh.new()
+    blade_mesh.size = Vector3(0.065, 0.36, 0.035)
+    var material := StandardMaterial3D.new()
+    material.vertex_color_use_as_albedo = true
+    material.roughness = 1.0
+    blade_mesh.material = material
+    var multimesh := MultiMesh.new()
+    multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    multimesh.use_colors = true
+    multimesh.mesh = blade_mesh
+    multimesh.instance_count = tuft_count * 3
+    var instance_index := 0
+    for i in range(tuft_count):
+        var tuft_pos := Vector3(randf_range(-112.0, 112.0), 0.0, randf_range(-112.0, 112.0))
+        if absf(tuft_pos.x) <= 7.0:
+            tuft_pos.x += 10.0 if tuft_pos.x >= 0.0 else -10.0
+        for blade_index in range(3):
+            var blade_height := randf_range(0.24, 0.48)
+            var blade_pos := tuft_pos + Vector3(randf_range(-0.13, 0.13), blade_height * 0.5, randf_range(-0.13, 0.13))
+            var rotation := Vector3(randf_range(-0.18, 0.18), randf_range(0.0, TAU), randf_range(-0.38, 0.38))
+            var basis := Basis.from_euler(rotation).scaled(Vector3(1.0, blade_height / 0.36, 1.0))
+            multimesh.set_instance_transform(instance_index, Transform3D(basis, blade_pos))
+            var green := randf_range(0.78, 1.18)
+            multimesh.set_instance_color(instance_index, Color(0.15 * green, randf_range(0.42, 0.68), 0.12 * green, 1.0))
+            instance_index += 1
+    var grass_instance := MultiMeshInstance3D.new()
+    grass_instance.name = "GrassMultiMesh"
+    grass_instance.multimesh = multimesh
+    grass_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(grass_instance)
 
 func _add_critter(pos: Vector3, rabbit: bool) -> void:
     var animal := Node3D.new()
@@ -431,6 +446,7 @@ func _create_player() -> void:
     camera = Camera3D.new()
     camera.position = Vector3(0, 1.0, 5.6)
     camera.fov = 75
+    camera.far = 220.0
     camera_pivot.add_child(camera)
     camera.current = true
     add_child(player)
@@ -489,6 +505,17 @@ func _create_hud() -> void:
     crosshair.add_theme_font_size_override("font_size", 26)
     crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hud.add_child(crosshair)
+
+    weapon_label = Label.new()
+    weapon_label.anchor_left = 1.0
+    weapon_label.anchor_right = 1.0
+    weapon_label.offset_left = -280
+    weapon_label.offset_right = -18
+    weapon_label.offset_top = 18
+    weapon_label.offset_bottom = 54
+    weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    weapon_label.add_theme_font_size_override("font_size", 17)
+    hud.add_child(weapon_label)
     _update_hud()
 
 func _create_build_preview() -> void:
@@ -611,8 +638,10 @@ func _process(delta: float) -> void:
     match_time += delta
     if is_instance_valid(preview) and is_instance_valid(player):
         preview.global_transform = _get_build_transform()
-    if int(match_time) % 2 == 0:
+    hud_update_timer -= delta
+    if hud_update_timer <= 0.0:
         _update_hud()
+        hud_update_timer = 0.25
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
