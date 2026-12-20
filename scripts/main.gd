@@ -38,7 +38,7 @@ var leg_right: Node3D
 var arm_left: Node3D
 var arm_right: Node3D
 var walk_phase := 0.0
-var camera_zoomed_out := false
+var camera_zoomed_out := true
 var network_send_timer := 0.0
 var remote_players: Dictionary = {}
 var network_label: Label
@@ -957,7 +957,7 @@ func _create_controls_settings() -> void:
 
     var close_button := Button.new()
     close_button.text = "FECHAR"
-    close_button.pressed.connect(func(): controls_settings_popup.hide())
+    close_button.pressed.connect(func(): controls_settings_popup.hide()\n        if input_mode == "PC":\n            Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
     content.add_child(close_button)
     add_child(controls_settings_popup)
     settings_button.pressed.connect(func():
