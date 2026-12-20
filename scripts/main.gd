@@ -114,6 +114,8 @@ func _create_map() -> void:
     ground_mesh.mesh = plane
     var ground_material := StandardMaterial3D.new()
     ground_material.albedo_color = Color(0.20, 0.43, 0.20)
+    ground_material.albedo_texture = load("res://assets/textures/ground_grass.svg")
+    ground_material.uv1_scale = Vector3(55, 55, 1)
     ground_material.roughness = 1.0
     ground_mesh.material_override = ground_material
     ground_body.add_child(ground_mesh)
