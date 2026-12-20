@@ -108,7 +108,7 @@ func _create_map() -> void:
     ground_body.name = "Ground"
     var ground_mesh := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(240, 240)
+    plane.size = Vector2(300, 300)
     ground_mesh.mesh = plane
     var ground_material := StandardMaterial3D.new()
     ground_material.albedo_color = Color(0.20, 0.43, 0.20)
@@ -118,14 +118,14 @@ func _create_map() -> void:
 
     var ground_collision := CollisionShape3D.new()
     var ground_shape := BoxShape3D.new()
-    ground_shape.size = Vector3(240, 1, 240)
+    ground_shape.size = Vector3(300, 1, 300)
     ground_collision.shape = ground_shape
     ground_collision.position.y = -0.5
     ground_body.add_child(ground_collision)
     add_child(ground_body)
 
     # Caminho central e pequenos pontos de interesse.
-    _add_box_prop(Vector3(0, 0.04, 0), Vector3(12, 0.08, 240), Color(0.43, 0.39, 0.30), false)
+    _add_box_prop(Vector3(0, 0.04, 0), Vector3(12, 0.08, 300), Color(0.43, 0.39, 0.30), false)
     _add_building(Vector3(15, 0, -14), Vector3(9, 5, 8), Color(0.63, 0.49, 0.31))
     _add_building(Vector3(-18, 0, -9), Vector3(8, 4, 8), Color(0.55, 0.58, 0.62))
     _add_building(Vector3(22, 0, 24), Vector3(10, 6, 9), Color(0.67, 0.58, 0.40))
@@ -140,21 +140,21 @@ func _create_map() -> void:
     _add_battle_royale_road(Vector3(-25, 0.06, 27), Vector3(22, 0.06, 24))
     _create_battle_royale_mountains()
 
-    for i in range(58):
-        var x := randf_range(-105.0, 105.0)
-        var z := randf_range(-105.0, 105.0)
+    for i in range(92):
+        var x := randf_range(-140.0, 140.0)
+        var z := randf_range(-140.0, 140.0)
         if Vector2(x, z).length() < 13.0:
             continue
         if absf(x) < 8.0:
             continue
         _add_tree(Vector3(x, 0, z))
 
-    for i in range(24):
-        var rock_position := Vector3(randf_range(-95.0, 95.0), 0.0, randf_range(-95.0, 95.0))
+    for i in range(38):
+        var rock_position := Vector3(randf_range(-130.0, 130.0), 0.0, randf_range(-130.0, 130.0))
         _add_rock(rock_position)
-    _create_grass_multimesh(260)
-    for i in range(24):
-        _add_critter(Vector3(randf_range(-85.0, 85.0), 0.0, randf_range(-85.0, 85.0)), i % 2 == 0)
+    _create_grass_multimesh(420)
+    for i in range(30):
+        _add_critter(Vector3(randf_range(-120.0, 120.0), 0.0, randf_range(-120.0, 120.0)), i % 2 == 0)
     for i in range(7):
         _add_npc(Vector3(randf_range(-34.0, 34.0), 0.0, randf_range(-35.0, 35.0)))
 
