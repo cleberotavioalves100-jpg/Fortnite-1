@@ -76,6 +76,7 @@ func _ready() -> void:
     _create_controls_settings()
     _update_input_mode(true)
     _create_build_preview()
+    _set_graphics_quality(graphics_quality)
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _create_environment() -> void:
