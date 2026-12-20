@@ -1244,6 +1244,16 @@ func _create_pause_menu() -> void:
     menu_box.add_child(_hud_text("M abre/fecha o menu\nC alterna primeira e terceira pessoa", 12))
 
 
+
+func _show_exit_confirmation() -> void:
+    if not is_instance_valid(exit_confirmation):
+        exit_confirmation = ConfirmationDialog.new()
+        exit_confirmation.title = "Sair do Fortnite 1"
+        exit_confirmation.dialog_text = "Tem certeza de que deseja fechar o jogo?"
+        exit_confirmation.confirmed.connect(func(): get_tree().quit())
+        get_tree().root.add_child(exit_confirmation)
+    exit_confirmation.popup_centered()
+
 func _set_menu_open(open: bool) -> void:
     menu_open = open
     if is_instance_valid(pause_menu_panel):
