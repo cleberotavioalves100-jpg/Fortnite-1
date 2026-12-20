@@ -487,69 +487,147 @@ func _create_player() -> void:
     add_child(player)
     _create_weapon_model()
 
+func _hud_panel(parent: Control, anchors: Vector4, offsets: Vector4, tint: Color = Color(0.035, 0.055, 0.09, 0.88)) -> PanelContainer:
+    var panel := PanelContainer.new()
+    panel.anchor_left = anchors.x
+    panel.anchor_top = anchors.y
+    panel.anchor_right = anchors.z
+    panel.anchor_bottom = anchors.w
+    panel.offset_left = offsets.x
+    panel.offset_top = offsets.y
+    panel.offset_right = offsets.z
+    panel.offset_bottom = offsets.w
+    var style := StyleBoxFlat.new()
+    style.bg_color = tint
+    style.border_color = Color(0.30, 0.72, 0.96, 0.95)
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(8)
+    style.content_margin_left = 10
+    style.content_margin_right = 10
+    style.content_margin_top = 7
+    style.content_margin_bottom = 7
+    panel.add_theme_stylebox_override("panel", style)
+    parent.add_child(panel)
+    return panel
+
+func _hud_text(value: String, font_size: int, color: Color = Color.WHITE) -> Label:
+    var label := Label.new()
+    label.text = value
+    label.add_theme_font_size_override("font_size", font_size)
+    label.add_theme_color_override("font_color", color)
+    return label
+
 func _create_hud() -> void:
     hud = CanvasLayer.new()
     hud.name = "HUD"
     add_child(hud)
 
-    var top_panel := PanelContainer.new()
-    top_panel.position = Vector2(16, 14)
-    top_panel.custom_minimum_size = Vector2(340, 112)
-    hud.add_child(top_panel)
-    var top_text := VBoxContainer.new()
-    top_panel.add_child(top_text)
+    # Placar superior esquerdo.
+    var match_panel := _hud_panel(hud, Vector4(0, 0, 0, 0), Vector4(14, 14, 286, 112))
+    var match_box := VBoxContainer.new()
+    match_panel.add_child(match_box)
+    match_box.add_child(_hud_text("FORTLINE ISLAND", 19, Color(0.48, 0.86, 1.0)))
+    status_label = _hud_text("", 14)
+    match_box.add_child(status_label)
+    
+    # Minimapa estilizado no canto superior direito.
+    var map_panel := _hud_panel(hud, Vector4(1, 0, 1, 0), Vector4(-190, 14, -14, 164), Color(0.08, 0.14, 0.17, 0.94))
+    map_panel.custom_minimum_size = Vector2(176, 150)
+    var map_box := VBoxContainer.new()
+    map_panel.add_child(map_box)
+    var map_title := _hud_text("MAPA  •  ILHA", 14, Color(0.65, 0.92, 1.0))
+    map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    map_box.add_child(map_title)
+    var map_view := ColorRect.new()
+    map_view.custom_minimum_size = Vector2(150, 104)
+    map_view.color = Color(0.18, 0.34, 0.28, 1.0)
+    map_box.add_child(map_view)
+    var map_hint := _hud_text("N  ▲     •     VOCÊ", 11, Color(0.85, 0.95, 0.82))
+    map_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    map_box.add_child(map_hint)
 
-    var title := Label.new()
-    title.text = "FORTNITE 1  •  PROTÓTIPO"
-    title.add_theme_font_size_override("font_size", 20)
-    top_text.add_child(title)
+    # Vida e escudo no canto inferior esquerdo.
+    var vitals_panel := _hud_panel(hud, Vector4(0, 1, 0, 1), Vector4(14, -112, 250, -14))
+    var vitals_box := VBoxContainer.new()
+    vitals_panel.add_child(vitals_box)
+    vitals_box.add_child(_hud_text("STATUS DO JOGADOR", 13, Color(0.75, 0.88, 1.0)))
+    vitals_box.add_child(_hud_text("❤  VIDA     100 / 100", 16, Color(0.45, 1.0, 0.55)))
+    vitals_box.add_child(_hud_text("◆  ESCUDO  100 / 100", 16, Color(0.35, 0.72, 1.0)))
 
-    status_label = Label.new()
-    status_label.add_theme_font_size_override("font_size", 17)
-    top_text.add_child(status_label)
+    # Inventário na parte inferior direita.
+    var inventory_panel := _hud_panel(hud, Vector4(1, 1, 1, 1), Vector4(-390, -106, -14, -14))
+    var inventory_box := VBoxContainer.new()
+    inventory_panel.add_child(inventory_box)
+    var inventory_title := _hud_text("EQUIPAMENTOS  •  Q / E", 12, Color(0.72, 0.88, 1.0))
+    inventory_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    inventory_box.add_child(inventory_title)
+    var slots := HBoxContainer.new()
+    slots.add_theme_constant_override("separation", 5)
+    inventory_box.add_child(slots)
+    var slot_names := ["1", "2", "3", "4", "5"]
+    for slot_name in slot_names:
+        var slot := PanelContainer.new()
+        slot.custom_minimum_size = Vector2(48, 48)
+        var slot_style := StyleBoxFlat.new()
+        slot_style.bg_color = Color(0.12, 0.19, 0.27, 0.96)
+        slot_style.border_color = Color(0.42, 0.68, 0.86, 0.95)
+        slot_style.set_border_width_all(2)
+        slot_style.set_corner_radius_all(5)
+        slot.add_theme_stylebox_override("panel", slot_style)
+        var slot_label := _hud_text(slot_name, 20, Color(0.9, 0.96, 1.0))
+        slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        slot.add_child(slot_label)
+        slots.add_child(slot)
 
-    info_label = Label.new()
-    info_label.position = Vector2(18, 145)
-    info_label.add_theme_font_size_override("font_size", 15)
-    info_label.text = "WASD mover  •  Shift correr  •  Espaço pular\nMouse olhar  •  1/2/3 construir  •  Clique colocar"
-    hud.add_child(info_label)
-
-    build_label = Label.new()
-    build_label.anchor_left = 0.5
-    build_label.anchor_right = 0.5
-    build_label.anchor_top = 1.0
-    build_label.anchor_bottom = 1.0
-    build_label.offset_left = -130
-    build_label.offset_right = 130
-    build_label.offset_top = -74
-    build_label.offset_bottom = -38
-    build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    build_label.add_theme_font_size_override("font_size", 22)
-    hud.add_child(build_label)
-
-    var crosshair := Label.new()
-    crosshair.text = "+"
+    # Mira central discreta.
+    var crosshair := _hud_text("＋", 25, Color(1.0, 1.0, 1.0, 0.92))
     crosshair.anchor_left = 0.5
     crosshair.anchor_right = 0.5
     crosshair.anchor_top = 0.5
     crosshair.anchor_bottom = 0.5
-    crosshair.offset_left = -8
-    crosshair.offset_right = 8
-    crosshair.offset_top = -15
-    crosshair.offset_bottom = 15
-    crosshair.add_theme_font_size_override("font_size", 26)
+    crosshair.offset_left = -12
+    crosshair.offset_right = 12
+    crosshair.offset_top = -18
+    crosshair.offset_bottom = 18
     crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hud.add_child(crosshair)
 
-    weapon_label = Label.new()
-    weapon_label.anchor_left = 1.0
-    weapon_label.anchor_right = 1.0
-    weapon_label.offset_left = -280
-    weapon_label.offset_right = -18
-    weapon_label.offset_top = 18
-    weapon_label.offset_bottom = 54
-    weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    weapon_label.add_theme_font_size_override("font_size", 17)
+    # Peça de construção selecionada no centro inferior.
+    build_label = _hud_text("", 15, Color(1.0, 0.88, 0.48))
+    build_label.anchor_left = 0.5
+    build_label.anchor_right = 0.5
+    build_label.anchor_top = 1.0
+    build_label.anchor_bottom = 1.0
+    build_label.offset_left = -160
+    build_label.offset_right = 160
+    build_label.offset_top = -148
+    build_label.offset_bottom = -116
+    build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hud.add_child(build_label)
+
+    info_label = _hud_text("WASD mover  •  SHIFT correr  •  ESPAÇO pular  •  Z/X/C construir", 12, Color(0.88, 0.93, 1.0))
+    info_label.anchor_left = 0.5
+    info_label.anchor_right = 0.5
+    info_label.anchor_top = 0.0
+    info_label.anchor_bottom = 0.0
+    info_label.offset_left = -230
+    info_label.offset_right = 230
+    info_label.offset_top = 12
+    info_label.offset_bottom = 32
+    info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hud.add_child(info_label)
+
+    weapon_label = _hud_text("", 13, Color(0.88, 0.94, 1.0))
+    weapon_label.anchor_left = 0.5
+    weapon_label.anchor_right = 0.5
+    weapon_label.anchor_top = 1.0
+    weapon_label.anchor_bottom = 1.0
+    weapon_label.offset_left = -180
+    weapon_label.offset_right = 180
+    weapon_label.offset_top = -42
+    weapon_label.offset_bottom = -16
+    weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hud.add_child(weapon_label)
     _update_hud()
 
