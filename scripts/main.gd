@@ -1284,16 +1284,16 @@ func _set_graphics_quality(index: int) -> void:
     var viewport := get_viewport()
     if graphics_quality == 0:
         viewport.msaa_3d = Viewport.MSAA_DISABLED
-        camera.far = 85.0
+        camera.far = 65.0
     elif graphics_quality == 1:
         viewport.msaa_3d = Viewport.MSAA_DISABLED
-        camera.far = 145.0
+        camera.far = 115.0
     elif graphics_quality == 2:
         viewport.msaa_3d = Viewport.MSAA_2X
-        camera.far = 230.0
+        camera.far = 190.0
     else:
         viewport.msaa_3d = Viewport.MSAA_4X
-        camera.far = 320.0
+        camera.far = 260.0
     var performance_mode := graphics_quality == 0
     var grass := get_node_or_null("GrassMultiMesh")
     if is_instance_valid(grass):
