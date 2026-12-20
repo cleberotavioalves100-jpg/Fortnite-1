@@ -1,3 +1,4 @@
+const JoystickScript = preload("res://scripts/virtual_joystick.gd")
 extends Node3D
 
 # Fortnite 1 — protótipo original em Godot 4
@@ -39,6 +40,7 @@ var walk_phase := 0.0
 var hud_update_timer := 0.0
 var mobile_input := {"forward": false, "back": false, "left": false, "right": false, "sprint": false}
 var touch_look_sensitivity := 0.0035
+var joystick_input := Vector2.ZERO
 
 func _ready() -> void:
     randomize()
@@ -673,25 +675,20 @@ func _create_mobile_controls() -> void:
     hud.add_child(layer)
 
     var left_pad := Control.new()
-    left_pad.position = Vector2(24, -202)
+    left_pad.position = Vector2(24, -226)
     left_pad.anchor_top = 1.0
     left_pad.anchor_bottom = 1.0
-    left_pad.size = Vector2(190, 180)
+    left_pad.size = Vector2(190, 226)
     layer.add_child(left_pad)
-    var up := _mobile_button(left_pad, "▲", Vector2(64, 0), Vector2(58, 54))
-    var down := _mobile_button(left_pad, "▼", Vector2(64, 116), Vector2(58, 54))
-    var left := _mobile_button(left_pad, "◀", Vector2(0, 58), Vector2(58, 54))
-    var right := _mobile_button(left_pad, "▶", Vector2(128, 58), Vector2(58, 54))
-    up.button_down.connect(func(): mobile_input["forward"] = true)
-    up.button_up.connect(func(): mobile_input["forward"] = false)
-    down.button_down.connect(func(): mobile_input["back"] = true)
-    down.button_up.connect(func(): mobile_input["back"] = false)
-    left.button_down.connect(func(): mobile_input["left"] = true)
-    left.button_up.connect(func(): mobile_input["left"] = false)
-    right.button_down.connect(func(): mobile_input["right"] = true)
-    right.button_up.connect(func(): mobile_input["right"] = false)
 
-    var sprint := _mobile_button(left_pad, "CORRER", Vector2(0, 116), Vector2(58, 54))
+    var joystick := Control.new()
+    joystick.set_script(JoystickScript)
+    joystick.position = Vector2(0, 0)
+    joystick.size = Vector2(180, 180)
+    joystick.value_changed.connect(func(value: Vector2): joystick_input = value)
+    left_pad.add_child(joystick)
+
+    var sprint := _mobile_button(left_pad, "CORRER", Vector2(35, 184), Vector2(110, 38))
     sprint.button_down.connect(func(): mobile_input["sprint"] = true)
     sprint.button_up.connect(func(): mobile_input["sprint"] = false)
 
@@ -854,16 +851,16 @@ func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
 
-    var input_vector := Vector2.ZERO
-    if Input.is_key_pressed(KEY_A) or mobile_input["left"]:
+    var input_vector := joystick_input
+    if Input.is_key_pressed(KEY_A):
         input_vector.x -= 1.0
-    if Input.is_key_pressed(KEY_D) or mobile_input["right"]:
+    if Input.is_key_pressed(KEY_D):
         input_vector.x += 1.0
-    if Input.is_key_pressed(KEY_W) or mobile_input["forward"]:
+    if Input.is_key_pressed(KEY_W):
         input_vector.y -= 1.0
-    if Input.is_key_pressed(KEY_S) or mobile_input["back"]:
+    if Input.is_key_pressed(KEY_S):
         input_vector.y += 1.0
-    input_vector = input_vector.normalized()
+    input_vector = input_vector.limit_length()
 
     var forward := -player.global_transform.basis.z
     var right := player.global_transform.basis.x
